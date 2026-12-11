@@ -86,14 +86,27 @@ class TinyHouseParams:
     openings: dict = None  # role -> [framing.Opening]; None = default_openings()
 
 
-def default_openings(L, Wd, eave):
+def default_openings(L, Wd, eave, front_loft=0.0, wells=()):
     """A door in the right wall (the kerb side where traffic keeps right),
-    windows in every wall. Positions in each wall's own u (see layout)."""
+    windows in every wall. Positions in each wall's own u (see layout).
+    The door is in the front quarter, ahead of the wheel wells, or just
+    behind a loft over the front (a door is taller than the room under a
+    loft)."""
+    door_x = max(L * 0.28 - 36 * IN, front_loft + 150.0)
+    for a, b in wells:  # (x0, x1) of the wheel wells: go behind them
+        if door_x < b + 150.0 and door_x + 36 * IN > a - 150.0:
+            door_x = b + 150.0
+    # The right wall's window: near the rear, or near the front when the
+    # door is there (u runs from the rear on the right wall).
+    door_u = L - door_x - 36 * IN
+    win_u = L * 0.15
+    if win_u < door_u + 36 * IN + 300 and win_u + 30 * IN > door_u - 300:
+        win_u = L - 300 - 30 * IN - 150
+        if win_u < door_u + 36 * IN + 300 and win_u + 30 * IN > door_u - 300:
+            win_u = max(300.0, door_u - 300 - 30 * IN)
     return {
-        # The right wall's u runs from the rear: the door is in the front
-        # quarter, ahead of the wheel wells.
-        "Wall right": [Fr.Opening(L * 0.72, 0.0, 36 * IN, 80 * IN, "door", 5.5 * IN, "Door"),
-                       Fr.Opening(L * 0.15, 900.0, 30 * IN, 42 * IN, "window", 5.5 * IN, "Window R1")],
+        "Wall right": [Fr.Opening(door_u, 0.0, 36 * IN, 80 * IN, "door", 5.5 * IN, "Door"),
+                       Fr.Opening(win_u, 900.0, 30 * IN, 42 * IN, "window", 5.5 * IN, "Window R1")],
         "Wall left": [Fr.Opening(L * 0.25, 900.0, 30 * IN, 42 * IN, "window", 5.5 * IN, "Window L1"),
                       Fr.Opening(L * 0.6, 900.0, 30 * IN, 42 * IN, "window", 5.5 * IN, "Window L2")],
         "Wall front": [Fr.Opening(Wd / 2 - 12 * IN, 1000.0, 24 * IN, 36 * IN, "window", 5.5 * IN,
@@ -149,7 +162,11 @@ def layout(hp, cm):
     Wd, hw = hp.width, hp.width / 2
     d, s, ts, tc, tl = hp.stud_depth, hp.stud, hp.wall_sheathing, hp.cladding, hp.lining
     findings, stack = [], []
-    openings = hp.openings if hp.openings is not None else default_openings(L, Wd - 2 * d, hp.eave)
+    front_loft = d + tl + hp.loft_length if hp.loft_length > 0 and hp.loft_at_front else 0.0
+    ft0 = hp.joist_depth + hp.floor_sheathing + 0.5
+    w0 = wells_from_chassis(cm, xf, Wd, ft0, hp.well_clearance)
+    openings = hp.openings if hp.openings is not None else \
+        default_openings(L, Wd - 2 * d, hp.eave, front_loft, [(w0[0], w0[1])] if w0 else ())
 
     floor = H.SubfloorParams(length=L, width=Wd, joist=s, depth=hp.joist_depth, spacing=hp.joist_spacing,
                              insulation=hp.insulation, sheathing=hp.floor_sheathing, timber=hp.timber,

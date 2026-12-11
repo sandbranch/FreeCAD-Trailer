@@ -1,14 +1,18 @@
 #!/bin/sh
-# Build the example trailers in FreeCAD (under xvfb), render them, and
-# write the examples page: tests/out/examples/index.html.
+# Build the example teardrops and tiny houses in FreeCAD (under xvfb),
+# render them, and write the examples page:
+# tests/out/examples/site/index.html.
 set -u
 cd "$(dirname "$0")/.."
 mkdir -p tests/out/examples
 CAP="systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0"
-env -u WAYLAND_DISPLAY -u DISPLAY timeout 900 $CAP xvfb-run -a -s "-screen 0 1920x1200x24" \
-    flatpak run --socket=x11 --nosocket=wayland --env=QT_QPA_PLATFORM=xcb \
-    --env=FREECAD_USER_HOME="$PWD/tests/out/fchome" org.freecad.FreeCAD tools/examples_gui.py \
-    >/dev/null 2>&1
-cat tests/out/examples/log.txt
+for script in examples_gui.py house_examples_gui.py; do
+    env -u WAYLAND_DISPLAY -u DISPLAY timeout 900 $CAP xvfb-run -a -s "-screen 0 1920x1200x24" \
+        flatpak run --socket=x11 --nosocket=wayland --env=QT_QPA_PLATFORM=xcb \
+        --env=FREECAD_USER_HOME="$PWD/tests/out/fchome" org.freecad.FreeCAD tools/$script \
+        >/dev/null 2>&1
+done
+cat tests/out/examples/log.txt tests/out/examples/houses_log.txt
 grep -q EXAMPLES_OK tests/out/examples/log.txt || exit 1
+grep -q HOUSES_OK tests/out/examples/houses_log.txt || exit 1
 python3 tools/examples_page.py

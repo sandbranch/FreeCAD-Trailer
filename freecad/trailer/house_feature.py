@@ -89,7 +89,7 @@ COLOURS = {
     "framing": (0.6, 0.42, 0.25), "floor framing": (0.6, 0.42, 0.25), "roof framing": (0.6, 0.42, 0.25),
     "insulation": (0.95, 0.75, 0.8), "sheathing": (0.86, 0.74, 0.55), "floor": (0.86, 0.74, 0.55),
     "roof": (0.86, 0.74, 0.55), "cladding": (0.55, 0.36, 0.24), "lining": (0.93, 0.85, 0.68),
-    "roofing": (0.35, 0.38, 0.42), "floor finish": (0.7, 0.5, 0.3), "doors and windows": (0.55, 0.75, 0.9),
+    "roofing": (0.35, 0.38, 0.42), "floor finish": (0.7, 0.5, 0.3), "windows": (0.55, 0.75, 0.9), "doors": (0.35, 0.22, 0.14),
     "wheel wells": (0.75, 0.65, 0.5), "loft": (0.8, 0.62, 0.4),
 }
 SEE_THROUGH = ("cladding", "sheathing", "lining", "roofing", "roof", "insulation")
@@ -460,8 +460,12 @@ def make_house(chassis_obj, doc=None, openings=True, **values):
         house.ViewObject.Proxy = 0
     lay = house_layout(house)
     parts, ops = [], []
-    defaults = TH.default_openings(lay.length, house.Width.Value - 2 * house.StudDepth.Value,
-                                   house.EaveHeight.Value) if openings else {}
+    hp = lay.params
+    front = hp.stud_depth + hp.lining + hp.loft_length if hp.loft_length > 0 and hp.loft_at_front else 0.0
+    wells = [(lay.parts["Floor"].params.wells[0][0], lay.parts["Floor"].params.wells[0][1])] \
+        if lay.parts["Floor"].params.wells else []
+    defaults = TH.default_openings(lay.length, hp.width - 2 * hp.stud_depth, hp.eave, front, wells) \
+        if openings else {}
     for role in TH.ROLES:
         if role not in lay.parts:
             continue

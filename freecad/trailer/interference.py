@@ -64,3 +64,41 @@ def check_lines(check_obj):
     for a, b, v in sorted(hits, key=lambda h: -h[2]):
         lines.append(f"  {a}  x  {b}: {v / 1000:.1f} cm3")
     return lines
+
+
+def keepout_hits(objs, tol=1.0):
+    """Findings for solids standing in another part's keep-out zones (door
+    swing, hatch swing): [(Finding)]."""
+    from . import rules
+    from .house_feature import piece_solid
+    out = []
+    items = []
+    for k, o in enumerate(objs):
+        if F.is_type(o, F.TYPE_POINT):
+            continue
+        sols, _self = solids_of(o)
+        items += [(name, s, k) for name, s in sols]
+    for k, o in enumerate(objs):
+        prox = getattr(o, "Proxy", None)
+        if prox is None or not hasattr(prox, "model"):
+            continue
+        try:
+            m = prox.model(o)
+        except Exception:
+            continue
+        for ko in getattr(m, "keepouts", []) or []:
+            zone = piece_solid(ko.piece)
+            zone.Placement = o.Placement
+            zb = zone.BoundBox
+            hits = []
+            for name, s, owner in items:
+                if owner == k or not zb.intersect(s.BoundBox):
+                    continue
+                v = zone.common(s).Volume
+                if v > tol:
+                    hits.append(name)
+            if hits:
+                shown = ", ".join(hits[:4]) + (f" and {len(hits) - 4} more" if len(hits) > 4 else "")
+                out.append(rules.Finding(ko.level, f"{o.Label}: {shown} in the {ko.rule} zone of {ko.name}.",
+                                         ko.rule, ko.source))
+    return out

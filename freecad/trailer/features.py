@@ -410,9 +410,20 @@ class TrailerCheck:
         warns = sum(1 for f in a.findings if f.level == rules.WARN)
         text = report.text(a, prof, tow)
         for label, found in body_findings(obj.Parts):
+            if not found:
+                continue
             fails += sum(f.level == rules.FAIL for f in found)
             warns += sum(f.level == rules.WARN for f in found)
             text += f"\n\nBody checks, {label}:\n" + "\n".join(report.finding_lines(found))
+        try:
+            from . import interference
+            clash = interference.keepout_hits([o for o in obj.Parts if o is not None])
+        except Exception as e:  # geometry trouble must not stop the check
+            clash = [rules.Finding(rules.WARN, f"Clearance check could not run: {e}", "clearances")]
+        if clash:
+            fails += sum(f.level == rules.FAIL for f in clash)
+            warns += sum(f.level == rules.WARN for f in clash)
+            text += "\n\nClearances (keep-out zones):\n" + "\n".join(report.finding_lines(clash))
         all_profiles = rules.profiles()
         for pid in obj.AlsoCheck:
             other = all_profiles.get(pid.strip())

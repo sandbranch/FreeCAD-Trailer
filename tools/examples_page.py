@@ -4,6 +4,7 @@ Crops the FreeCAD renders, draws each example's sheet layout, and writes
 tests/out/examples/site/index.html with its pictures beside it.
 """
 import html
+import re
 import json
 import os
 import sys
@@ -179,15 +180,82 @@ for ex in data:
  </div>
 </section>''')
 
+# ------------------------------------------------------------ tiny houses
+houses = []
+hpath = os.path.join(SRC, "houses.json")
+if os.path.exists(hpath):
+    houses = json.load(open(hpath))
+LV = {"fail": "fail", "warn": "warn", "info": "info", "ok": "ok"}
+house_cards = []
+for ex in houses:
+    imgs = {k: crop(f"{ex['id']}_{k}.png") for k in ("3d", "right", "xray", "side")}
+    comps = sorted(((k, v) for k, v in ex["components"].items() if v >= 1), key=lambda r: -r[1])
+    eq = [(re.sub(r"\d{3}$", "", n), m) for n, m, _c, _s in ex["equipment"]]  # FreeCAD's label suffix
+    holds = sum(c for _n, _m, c, _s in ex["equipment"])
+    chips = []
+    for c in ex["countries"]:
+        lvl = "fail" if c["fail"] else ("warn" if c["warn"] else "ok")
+        word = {"fail": "fails", "warn": "warning", "ok": "passes"}[lvl]
+        note = "".join(f"<li>{E(n.split(': ', 1)[1])}</li>" for n in c["notes"])
+        chips.append(f'<div class="cc {lvl}"><b>{E(COUNTRY.get(c["id"], c["name"]))}</b>'
+                     f'<span>{word}</span>{"<ul>" + note + "</ul>" if note else ""}</div>')
+    stack = "".join(f"<li><span>{E(ln.split(': ')[0])}</span><b>{E(ln.split(': ')[1])}</b></li>"
+                    for ln in ex["stack"].splitlines())
+    finds = "".join(f'<li class="{LV.get(lv, "info")}">{E(t)}</li>' for lv, t, _src in ex["findings"])
+    figs = [("Empty", f"{ex['unladen']:.0f} kg"), ("Loaded", f"{ex['laden']:.0f} kg"),
+            ("Nose load", f"{ex['nose']:.0f} kg"),
+            ("Size", f"{ex['length'] / 1000:.2f} x {ex['width'] / 1000:.2f} x {ex['height'] / 1000:.2f} m")]
+    fig_html = "".join(f'<div class="fg"><span>{E(a)}</span><b>{E(b)}</b></div>' for a, b in figs)
+    pics = "".join(
+        f'<figure><img src="{f}" width="{w}" height="{h}" alt="{E(cap)}" loading="lazy">'
+        f'<figcaption>{E(cap)}</figcaption></figure>'
+        for (f, w, h), cap in [(imgs["3d"], "Front and left side"), (imgs["right"], "Rear and the door side"),
+                               (imgs["xray"], "X-ray: framing, loft and equipment"), (imgs["side"], "Side view")])
+    house_cards.append(f'''
+<section class="ex band" id="{E(ex['id'])}">
+ <div class="wrap">
+  <h2>{E(ex['title'])}</h2>
+  <p class="lede">{E(ex['text'])}</p>
+  <div class="figs">{fig_html}</div>
+  <div class="pics">{pics}</div>
+  <div class="cols">
+   <div>
+    <h3>House {ex['house_mass']:.0f} kg, by layer</h3>
+    {bar_rows([(c.capitalize(), v) for c, v in comps])}
+    <h3>Equipment from the catalogue</h3>
+    {bar_rows(eq)}
+    <p class="small">Empty masses from makers' data (docs/catalogue-sources.md); water counts as
+    payload ({holds:.0f} kg here). Chassis frame {ex['groups'].get('chassis frame', 0):.0f} kg; running gear and
+    fittings are placeholders.</p>
+   </div>
+   <div>
+    <h3>Height stack-up</h3>
+    <ul class="stack">{stack}</ul>
+    <h3>Axles placed for a 12 % nose load</h3>
+    <p>{ex['axles']} axles centred {ex['axle_x']:.0f} mm behind the ball, {ex['axle_load']:.0f} kg each
+    (rated {ex['axle_rating']:.0f} kg). The wheel wells, the door and the equipment were placed after the
+    axles, and the interference and clearance checks found nothing in anything.</p>
+    <h3>The house's own checks</h3>
+    <ul class="fl">{finds}</ul>
+   </div>
+  </div>
+  <h3>Checked against five rule sets</h3>
+  <div class="cgrid">{''.join(chips)}</div>
+  <details><summary>Bill of materials</summary><pre>{E(chr(10).join(ex['bill']))}</pre></details>
+  <details><summary>Full report from the check</summary><pre>{E(ex['report'])}</pre></details>
+ </div>
+</section>''')
+
 mass_rows = bar_rows([(e["title"], e["unladen"]) for e in data])
-nav = "".join(f'<a href="#{E(e["id"])}">{E(e["title"])}</a>' for e in data)
+house_rows = bar_rows([(e["title"], e["unladen"]) for e in houses]) if houses else ""
+nav = "".join(f'<a href="#{E(e["id"])}">{E(e["title"])}</a>' for e in data + houses)
 hero, hw, hh = crop("book_camp.png", 10)
 
 page = f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Teardrop examples</title>
-<meta name="claude:search" content="A gallery of four example teardrop trailers designed in the FreeCAD Trailer workbench, each rendered in 3D with the hatch open, an X-ray of the framing and a side view. Every example lists its mass by part, nose and axle loads, the plywood cutting plan and how it fares against trailer rules in Sweden, Germany, Great Britain, New South Wales and California. Like a product catalogue page or a build log.">
+<title>Trailer examples: teardrops and tiny houses</title>
+<meta name="claude:search" content="A gallery of four example teardrop trailers and three tiny houses on wheels designed in the FreeCAD Trailer workbench, each rendered in 3D with the hatch open, an X-ray of the framing and a side view. Every example lists its mass by part, nose and axle loads, the plywood cutting plan and how it fares against trailer rules in Sweden, Germany, Great Britain, New South Wales and California. Like a product catalogue page or a build log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -228,12 +296,15 @@ details{{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}}summ
 pre{{overflow-x:auto;font-size:13px;background:var(--card);padding:14px;border-radius:10px}}
 .layout{{width:100%;height:auto;display:block;margin-top:8px}}.sheet{{fill:none;stroke:var(--mute);stroke-width:6}}.part{{stroke:var(--ink);stroke-width:4}}.sl{{font:600 150px Barlow,sans-serif;fill:var(--ink)}}
 footer{{color:var(--mute);font-size:14px}}
+ul.stack{{list-style:none;padding:0;margin:0}}ul.stack li{{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:4px 0}}ul.stack b{{font-variant-numeric:tabular-nums}}
+ul.fl{{padding-left:1.1em;margin:0}}ul.fl li.ok::marker,ul.fl li.info::marker{{color:var(--ok)}}ul.fl li.warn::marker{{color:var(--warn)}}ul.fl li.fail::marker{{color:var(--fail)}}
+.cmp a{{color:#fff}}
 @media(max-width:760px){{.hero,.cols{{grid-template-columns:minmax(0,1fr)}}.pics{{grid-template-columns:minmax(0,1fr)}}.br{{grid-template-columns:minmax(0,9em) minmax(0,1fr) 4.6em}}}}
 </style></head><body>
 <header class="band"><div class="wrap hero">
  <div>
-  <h1>Four teardrops, drawn, weighed and checked</h1>
-  <p>Each one is a single profile curve on a chassis in the FreeCAD Trailer workbench. The walls, framing, spars, doors, bed, galley and hatch follow from it; the workbench weighs every part, places the axle and checks the result against the rules of five countries and states.</p>
+  <h1>Teardrops and tiny houses, drawn, weighed and checked</h1>
+  <p>Four teardrops, each a single profile curve on a chassis, and three tiny houses built from separate parts, all in the FreeCAD Trailer workbench. It weighs every part, places the axles and checks the result against the rules of five countries and states.</p>
   <nav>{nav}</nav>
  </div>
  <img src="{hero}" width="{hw}" height="{hh}" alt="The book's teardrop with its galley hatch open">
@@ -244,8 +315,15 @@ footer{{color:var(--mute);font-size:14px}}
  {mass_rows}
 </div></section>
 {''.join(cards)}
+<section class="band cmp" id="houses"><div class="wrap">
+ <h2>Tiny houses, built from parts</h2>
+ <p>Each house is a subfloor, two wheel well boxes, four stud walls, a roof and a loft, each its own object on a deck trailer, fitted out with equipment from a catalogue of real products. Empty weight, trailer included:</p>
+ {house_rows}
+ <p>These are lighter than Morrison's rule of thumb (400 to 600 lb per foot with the trailer, 595 to 893 kg/m), and the check says so: kitchen cabinets, interior walls, stairs, the deck boards and the plumbing are not drawn yet. The tow vehicle is an example heavy pickup (6 800 kg braked towing), not a real model's figures. At 2.58 m over the tyres the trailers suit the US 8'6" limit, not Europe's 2.50 to 2.55 m.</p>
+</div></section>
+{''.join(house_cards)}
 <footer class="band"><div class="wrap">
- <p>Built and rendered with FreeCAD 26.3 by <code>tools/make_examples.sh</code> in the FreeCAD-Trailer repository, 2026-12-11. Defaults and body checks from The Handmade Teardrop Trailer (Berger, 2019); rules from the researched profiles, each with its source in the full report. The checks are a design aid, not an approval: that stays with the inspection in each country. Axle and wheel masses (50 kg) and fittings (20 kg) are placeholders.</p>
+ <p>Built and rendered with FreeCAD 26.3 by <code>tools/make_examples.sh</code> in the FreeCAD-Trailer repository, 2026-12-11. Teardrop defaults and body checks from The Handmade Teardrop Trailer (Berger, 2019); house defaults and checks from the Tiny House Design and Construction Guide (Louche, 2014) and Idiot's Guides: Tiny House (Morrison, 2017); rules from the researched profiles, each with its source in the full report. The checks are a design aid, not an approval: that stays with the inspection in each country. Running gear and fittings are placeholders: 50 kg an axle and 20 kg on the teardrops, 120 kg an axle and 40 kg on the houses.</p>
 </div></footer>
 </body></html>
 '''

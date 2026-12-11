@@ -247,6 +247,11 @@ try:
     check(abs(d_un - (30 + 5.4 + 14 + 14.8)) < 1e-6 and abs(d_pay - (50 + 11)) < 1e-6,
           f"equipment: {d_un:.1f} kg unladen, {d_pay:.1f} kg payload (half a tank of water, the gas)")
     check(interference.check_lines(ck5) == ["No solids overlap."], "equipment stands clear of the house")
+    check("door swing zone of Door" in ck5.Report and "Freestanding 230 V fridge" in ck5.Report,
+          "fridge in the door's swing found")
+    eqs[0].Placement.Base.x = xf + 4300
+    doc5.recompute()
+    check("door swing" not in ck5.Report, "fridge moved out of the swing: clear")
     eqs[1].Placement.Base.z = floor_z - 60
     doc5.recompute()
     il = interference.check_lines(ck5)

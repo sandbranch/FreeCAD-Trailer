@@ -53,6 +53,24 @@ class Opening:
         return G.rect(self.u, self.v, self.u1, self.v1)
 
 
+def merge_notches(notches):
+    """Overlapping or touching (u0, u1, v) rises become steps of one
+    profile: the highest rise wins where they overlap."""
+    if not notches:
+        return []
+    cuts = sorted({u for a, b, _h in notches for u in (a, b)})
+    out = []
+    for a, b in zip(cuts, cuts[1:]):
+        h = max((n[2] for n in notches if n[0] <= a + 1e-9 and n[1] >= b - 1e-9), default=0.0)
+        if h <= 0:
+            continue
+        if out and abs(out[-1][1] - a) < 1e-9 and abs(out[-1][2] - h) < 1e-9:
+            out[-1] = (out[-1][0], b, h)
+        else:
+            out.append((a, b, h))
+    return out
+
+
 def wall_outline(length, top, notches=()):
     """Clockwise outline: top is [(u, v), ...] from u = 0 to u = length
     (heights of the top edge), notches are (u0, u1, v) rises of the bottom
@@ -62,7 +80,7 @@ def wall_outline(length, top, notches=()):
         top.insert(0, (0.0, top[0][1]))
     if top[-1][0] < length:
         top.append((length, top[-1][1]))
-    steps = sorted((max(0.0, a), min(length, b), h) for a, b, h in notches if b > a)
+    steps = merge_notches([(max(0.0, a), min(length, b), h) for a, b, h in notches if b > a])
     bottom = []  # from u = length back to 0
     u = length
     for a, b, h in reversed(steps):

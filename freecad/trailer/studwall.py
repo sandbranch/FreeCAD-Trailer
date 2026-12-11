@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 
 from . import framing as Fr
 from . import geom2d as G
-from .pieces import FlatPart, PartModel, Piece, Timber
+from .pieces import FlatPart, Keepout, PartModel, Piece, Timber
 from .rules import FAIL, WARN, Finding
 
 IN = 25.4
@@ -62,6 +62,7 @@ class StudWallParams:
     lining_inset: float = 0.0  # lining stops short of each end (the end walls stand there)
     slope_out: float = 0.0  # outer layers' top drops this much per mm outward (eaves above)
     slope_in: float = 0.0  # lining's top drops this much per mm inward (a shed roof's high wall)
+    door_swing: float = 1000.0  # keep-out depth inside a door (its width, at most this); 0 = none
     top_points: list = None  # [(u, v), ...] overrides height/top/rise (the house layout sets it)
 
     @property
@@ -122,6 +123,8 @@ def build(p):
     holes = [o.rect() for o in windows]
 
     def xz(name, comp, mat, poly, y0, y1, hl=(), **kw):
+        if len(poly) < 3 or abs(G.area(poly)) < 1.0:
+            return
         m.pieces.append(Piece(name, comp, mat, poly, y0, y1, list(hl), plane="xz", **kw))
 
     d = p.depth
@@ -151,15 +154,25 @@ def build(p):
     # from the build-up.
     for o in p.openings:
         r = G.rect(o.u + 3, o.v + 3, o.u1 - 3, o.v1 - 3)
+        comp = "doors" if o.kind == "door" else "windows"
         if o.mass is not None:
-            xz(o.name or o.kind.title(), "doors and windows", "", r, 0, d, mass_kg=o.mass,
+            xz(o.name or o.kind.title(), comp, "", r, 0, d, mass_kg=o.mass,
                note=f"{o.name or o.kind}: given mass")
         elif o.kind == "door":
-            xz(o.name or "Door", "doors and windows", p.timber, r, d / 2 - 22, d / 2 + 22,
+            xz(o.name or "Door", comp, p.timber, r, d / 2 - 22, d / 2 + 22,
                note="estimate: door leaf as 44 mm solid timber; replace with the door's mass")
         else:
-            xz(o.name or "Window", "doors and windows", "acrylic", r, d / 2 - 4, d / 2 + 4,
+            xz(o.name or "Window", comp, "acrylic", r, d / 2 - 4, d / 2 + 4,
                note="estimate: window as 8 mm acrylic; replace with the unit's mass")
+
+    # Keep-out: an inward-opening door sweeps a square its own width deep
+    # inside the lining; nothing may stand there.
+    for o in doors:
+        if p.door_swing > 0:
+            y0 = d + p.lining
+            zone = Piece(f"{o.name or 'Door'} swing", "keep-out", "", G.rect(o.u, o.v + 30.0, o.u1, o.v1),
+                         y0, y0 + min(o.width, p.door_swing))
+            m.keepouts.append(Keepout(zone.name, zone, "door swing", "", WARN))
 
     # Checks.
     for o in doors:
@@ -172,6 +185,14 @@ def build(p):
             if o.u < b and o.u1 > a:
                 m.findings.append(Finding(FAIL, f"{p.name}: {o.name or 'door'} over a notch in the wall's "
                                           f"bottom (a wheel well): move it.", "door over a wheel well"))
+    ops = sorted(p.openings, key=lambda o: o.u)
+    for i, a in enumerate(ops):
+        for b in ops[i + 1:]:
+            gap = 2 * p.stud  # jamb, king stud between neighbours
+            if b.u < a.u1 + gap and a.u < b.u1 + gap and b.v < a.v1 + max(a.header, p.stud) + p.stud and \
+                    a.v < b.v1 + max(b.header, p.stud) + p.stud:
+                m.findings.append(Finding(FAIL, f"{p.name}: {a.name or a.kind} and {b.name or b.kind} overlap or "
+                                          f"leave no room for their framing between them.", "openings overlap"))
     tops = top_points(p)
     for o in p.openings:
         if o.u < p.stud * 2 or o.u1 > p.length - p.stud * 2 or o.v1 + max(o.header, p.stud) > \

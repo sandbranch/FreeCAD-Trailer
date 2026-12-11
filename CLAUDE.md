@@ -306,8 +306,25 @@ Openings take a catalogue window or door as Product for their mass.
 Gaps: no 1000 kg braked axle, no EU trailer wheel mass, no overrun coupling
 mass (listed in the sources file).
 
-**Next:** keep-out zones (hatch swing, door swing, headroom) checked against
-any part, the examples page with tiny houses, then step 4 (lifting roof).
+**Keep-outs and examples (2026-12-11).** PartModel keep-outs: a stud wall's
+door sweeps a square its width deep inside the lining; the TrailerCheck
+tests every part's zones against every other solid ("Clearances" in the
+report). The wall flags openings that overlap; overlapping notches (a door
+over a wheel well) merge into one profile, flagged as a fail. Default door
+goes behind a front loft and behind the wheel wells, the right wall's
+window out of the door's way. `tools/house_examples_gui.py` builds three
+houses (20 ft gable with loft, 24 ft shed with front loft, 16 ft no loft),
+fits them out from the catalogue clear of wells, door swing and ladder end,
+places the axles for 12 % nose load, and repeats until the interference
+and clearance checks are clean; `tools/make_examples.sh` builds teardrops
+and houses and the examples page. Lessons from the examples: in a
+16 ft house on a tandem the wells reach the rear wall (bed raised onto
+them); a 24 ft house with a front loft pushed the door over the wells and
+then into a window, both now caught by checks.
+
+**Next:** step 4 (lifting roof, B1), interior parts (cabinets, interior
+walls, stairs and ladder), deck boards, then a box caravan from the same
+parts (stud or sandwich walls on a narrower chassis).
 
 ## Conventions
 
