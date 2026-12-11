@@ -1,0 +1,150 @@
+{
+ "id": "AU-NSW",
+ "name": "Australia (New South Wales)",
+ "researched": "2026-12-11",
+ "research_file": "docs/trailer-rules/australia-new-zealand.md",
+ "rules": [
+  {
+   "id": "width",
+   "kind": "max_dimension",
+   "dimension": "width",
+   "value_mm": 2500,
+   "text": "ALVSR r 66.",
+   "source": "https://pcc.gov.au/uniform/2019/Australian-Light-Vehicle-Standards-Rules-2015-22-November-2019",
+   "status": "checked"
+  },
+  {
+   "id": "height",
+   "kind": "max_dimension",
+   "dimension": "height",
+   "value_mm": 4300,
+   "text": "ALVSR r 67.",
+   "source": "https://pcc.gov.au/uniform/2019/Australian-Light-Vehicle-Standards-Rules-2015-22-November-2019",
+   "status": "checked"
+  },
+  {
+   "id": "combination_length",
+   "kind": "max_dimension",
+   "dimension": "combination_length",
+   "value_mm": 19000,
+   "text": "ALVSR r 63.",
+   "source": "https://pcc.gov.au/uniform/2019/Australian-Light-Vehicle-Standards-Rules-2015-22-November-2019",
+   "status": "checked"
+  },
+  {
+   "id": "drawbar",
+   "kind": "max_dimension",
+   "dimension": "coupling_to_axle",
+   "value_mm": 8500,
+   "text": "ALVSR r 65(2).",
+   "source": "https://pcc.gov.au/uniform/2019/Australian-Light-Vehicle-Standards-Rules-2015-22-November-2019",
+   "status": "checked"
+  },
+  {
+   "id": "overhang",
+   "kind": "max_dimension",
+   "dimension": "rear_overhang",
+   "value_mm": 3700,
+   "text": "ALVSR r 64(2); also no more than the load length ahead of the axle line.",
+   "source": "https://pcc.gov.au/uniform/2019/Australian-Light-Vehicle-Standards-Rules-2015-22-November-2019",
+   "status": "checked"
+  },
+  {
+   "id": "brakes",
+   "kind": "brake_required_above",
+   "kg": 750,
+   "basis": "gtm",
+   "text": "ALVSR r 126.",
+   "source": "https://pcc.gov.au/uniform/2019/Australian-Light-Vehicle-Standards-Rules-2015-22-November-2019",
+   "status": "checked"
+  },
+  {
+   "id": "overrun",
+   "kind": "overrun_max",
+   "kg": 2000,
+   "basis": "gtm",
+   "text": "ADR 38/05 cl. 5.3.",
+   "source": "https://www.legislation.gov.au/F2018L00692/2025-01-30/2025-01-30/text/original/pdf",
+   "status": "checked"
+  },
+  {
+   "id": "breakaway",
+   "kind": "requirement_above",
+   "kg": 2000,
+   "basis": "gtm",
+   "text": "brakes on all wheels, controlled from the driver's seat, and a breakaway brake holding 15 min (ADR 38/05, ALVSR r 127).",
+   "source": "https://www.legislation.gov.au/F2018L00692/2025-01-30/2025-01-30/text/original/pdf",
+   "status": "checked"
+  },
+  {
+   "id": "heavy",
+   "kind": "requirement_above",
+   "kg": 4500,
+   "basis": "gross",
+   "text": "the trailer (and the whole combination) is a heavy vehicle under the HVNL; VSB1 no longer applies.",
+   "source": "https://www.legislation.qld.gov.au/view/whole/html/inforce/2026-09-30/act-2012-hvnlq",
+   "status": "checked"
+  },
+  {
+   "id": "ball",
+   "kind": "requirement_above",
+   "kg": 3500,
+   "basis": "gross",
+   "text": "a 50 mm ball is not enough; use a 75 mm ball or another coupling rated to the ATM.",
+   "source": "https://www.transport.wa.gov.au/mediaFiles/licensing/DVS_P_Safe_Towing_Guide.pdf",
+   "status": "checked"
+  },
+  {
+   "id": "chains",
+   "kind": "requirement_above",
+   "kg": 2500,
+   "basis": "gross",
+   "text": "two safety chains are required.",
+   "source": "https://www.nsw.gov.au/driving-boating-and-transport/driving-nsw/roads-safety-and-rules/vehicle-safety-and-compliance/towing-a-caravan",
+   "status": "checked"
+  },
+  {
+   "id": "unbraked",
+   "kind": "unbraked_vs_tow",
+   "fraction": 1.0,
+   "cap_kg": 750,
+   "basis": "gtm",
+   "text": "Without a maker's rating the car may tow its own unladen mass unbraked.",
+   "source": "https://www.nsw.gov.au/driving-boating-and-transport/driving-nsw/roads-safety-and-rules/vehicle-safety-and-compliance/towing-a-caravan",
+   "status": "checked"
+  },
+  {
+   "id": "nose",
+   "kind": "nose_guidance",
+   "min_fraction": 0.05,
+   "max_fraction": 0.1,
+   "text": "NSW guidance, not law.",
+   "source": "https://www.nsw.gov.au/driving-boating-and-transport/driving-nsw/roads-safety-and-rules/vehicle-safety-and-compliance/towing-a-caravan",
+   "status": "checked"
+  },
+  {
+   "id": "licence",
+   "kind": "note",
+   "text": "Class C covers a car up to 4.5 t GVM; no explicit trailer mass cap was found.",
+   "source": "https://www.nsw.gov.au/driving-boating-and-transport/driving-nsw/driver-and-rider-licences/licence-classes-and-conditions/classes",
+   "status": "checked"
+  },
+  {
+   "id": "securing",
+   "kind": "securing",
+   "forward_g": 0.8,
+   "sideways_g": 0.5,
+   "rearward_g": 0.5,
+   "text": "NTC Load Restraint Guide for Light Vehicles 2018.",
+   "source": "https://www.ntc.gov.au/load-restraint-guide",
+   "status": "search summary"
+  },
+  {
+   "id": "approval",
+   "kind": "note",
+   "text": "Home-built up to 4.5 t ATM: build to VSB1, RAV entry approval, NSW inspection before registration.",
+   "source": "docs/trailer-rules/australia-new-zealand.md",
+   "status": "checked"
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='utf-8'?>
+<package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
+  <name>Trailer</name>
+  <description>Trailer-borne dwellings: teardrops, caravans, pop-tops, campers and tiny houses on wheels, with mass, balance and road-rule checks</description>
+  <version>0.1.0</version>
+  <date>2026-12-11</date>
+  <maintainer email="sandquist@gmail.com">David</maintainer>
+  <license file="LICENSE">LGPL-2.1-or-later</license>
+  <url type="repository" branch="main">https://github.com/sandbranch/FreeCAD-Trailer.git</url>
+  <icon>freecad/trailer/resources/icons/trailer.svg</icon>
+  <freecad-min>1.0</freecad-min>
+  <content>
+    <workbench>
+      <classname>TrailerWorkbench</classname>
+      <name>Trailer</name>
+      <subdirectory>./</subdirectory>
+      <description>Trailer chassis, mass and balance, and the road rules of your country</description>
+    </workbench>
+  </content>
+</package>

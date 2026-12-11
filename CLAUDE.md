@@ -57,7 +57,7 @@ law. What people use today (details in `docs/sources.md`):
 
 The Handmade Teardrop Trailer places its axle "after doing some fuzzy math"
 (p. 61), and Morrison's Idiot's Guide tells tiny house builders to ask an
-engineer for the weight (pp. 163-164). Replacing that with a live
+engineer for the weight (p. 163). Replacing that with a live
 calculation is the core of this workbench.
 
 ## Architecture
@@ -78,11 +78,12 @@ calculation is the core of this workbench.
 
 ## Development pathway
 
-0. **Book notes.** Extract the rules from the teardrop book and the tiny
-   house guides into `docs/book-notes.md` with page citations: axle rule,
-   weight budget, frame sizes, wheels and hitch, the 13'6" stack-up, loft
-   headroom, weight per foot. Read the other tiny house books for
-   tank and battery masses (Tiny House Systems Demystified).
+0. **Book notes (done 2026-12-11).** Rules and numbers from the books, with
+   printed page citations, in `docs/teardrop-book-sources.md`,
+   `docs/morrison-sources.md`, `docs/tiny-house-guide-sources.md` and
+   `docs/systems-sources.md`. Not in any book: battery, solar and tank
+   masses (need data sheets), ball height, deck height, an axle table by
+   length (Tiny Home Builders' website).
 1. **Trailer core.** Chassis frame from length, width and drawbar; axle
    count, rating and position; wheels and ride height; coupling (ball
    first). Mass model and centre of gravity over all solids. Checks: total
@@ -113,15 +114,69 @@ calculation is the core of this workbench.
 
 ## Status
 
-### Research done (2026-12-11), no code yet
+### Research done (2026-12-11)
 
 Rules, maker surveys, construction taxonomy and source map as listed above.
 Open gaps are listed at the end of `docs/sources.md` and in each file.
 
+### Step 1 done (2026-12-11): the trailer core
+
+**Code (`freecad/trailer/`):**
+
+- Pure Python, no FreeCAD import: `materials.py` (densities with sources:
+  FreeCAD 26.3 material cards for steel, aluminium, timber; Metsä datasheets
+  for birch 680 and spruce 460 kg/m3 plywood, checked; Jackodur XPS),
+  `massmodel.py` (MassItem, centre of gravity, coupling and axle loads by
+  moments about the axle group, axle position for a wanted nose fraction),
+  `chassis.py` (ChassisParams, members, wheels, frame mass), `rules.py`
+  (profiles, rule kinds, findings), `report.py` (analyse(), text report).
+- `profiles/*.json`: SE, DE, GB, AU-NSW, US-CA. Each rule has kind, value,
+  source URL and status, taken from `docs/trailer-rules/`. Rule kinds:
+  max_dimension, no_limit, max_wider_than_vehicle, min_axles_over_length,
+  brake_required_above, overrun_max, requirement_above, unbraked_vs_tow,
+  nose_min, nose_max, nose_guidance, nose_above_note, licence, securing,
+  note, speed. Mass basis per rule: gross rating, laden, unladen or GTM.
+- FreeCAD side: `features.py` with three objects kept apart so the
+  dependency graph cannot loop: TrailerChassis (Part::FeaturePython, the
+  frame and running gear), PointMass, and TrailerCheck (App::FeaturePython,
+  links the chassis and Parts, chooses Profile, AlsoCheck for more
+  countries, tow vehicle properties, results and Report). Nothing links to
+  the check, so body objects may depend on the chassis.
+- Commands: New trailer (asks the country), Point mass, Add selected parts,
+  Place axle for nose load, Report.
+
+**Decisions:**
+
+- Country chosen at the start of a design but not locked: Profile can be
+  changed, and AlsoCheck runs further profiles on the same design (David
+  asked 2026-12-11 whether to split designs by country; answer: one design,
+  many profiles, since the same trailer crosses borders).
+- FreeCAD's "Default" material is 1e-9 kg/mm3 = 1 kg/m3, not a real
+  density: parts without a material are counted at 1000 kg/m3 and listed as
+  estimates in the report.
+- Axles in a group share load equally (load-equalising suspension); stated
+  in the report.
+- Running gear (50 kg per axle) and fittings (20 kg) are placeholders,
+  listed as estimates until replaced.
+
+**Verification (2026-12-11):** `python3 -m pytest -q tests`: 13 passed
+(lever rule, side split, axle placement, frame mass by hand, every profile
+rule sourced, NZ 3 m house too wide in all five profiles, 3 625 kg house
+beyond car licences in Sweden, kei-size trailer over the half-kerb-mass
+unbraked limit, GB 7.6 m single axle, German nose minimum and a lifted
+coupling). `tests/run_freecad_tests.sh` (FreeCAD 26.3 Flatpak): headless
+test passes (solids valid, frame mass from solids equals the model, default
+material flagged, payload only when laden, axle placed for exactly 7 %,
+AlsoCheck, save, reopen, edit); GUI screenshots under xvfb looked at, copies
+in `docs/images/`. A 7 % nose load passes in SE, DE, GB and NSW and warns
+in California (DMV guidance 10 to 15 %).
+
+**Next:** step 2, the teardrop body.
+
 ## Conventions
 
 - Licence LGPL-2.1-or-later, as FreeCAD and the sibling workbenches.
-- FreeCAD is the Flatpak; screenshots need xvfb (offscreen has no GL);
+- FreeCAD is the Flatpak (26.3, 2026-12-11); screenshots need xvfb (offscreen has no GL);
   FreeCADCmd exits 0 on exceptions, so tests print success markers; the
   Flatpak has a private /tmp; use `FREECAD_USER_HOME=tests/out/fchome`.
 - Cap memory on FreeCAD runs (`systemd-run --user --scope -p MemoryMax=2G`),

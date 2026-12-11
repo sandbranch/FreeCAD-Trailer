@@ -1,0 +1,149 @@
+{
+ "id": "DE",
+ "name": "Germany",
+ "researched": "2026-12-11",
+ "research_file": "docs/trailer-rules/eu-germany-netherlands-france.md",
+ "rules": [
+  {
+   "id": "width",
+   "kind": "max_dimension",
+   "dimension": "width",
+   "value_mm": 2550,
+   "text": "§ 32(1) StVZO.",
+   "source": "https://www.gesetze-im-internet.de/stvzo_2012/__32.html",
+   "status": "checked"
+  },
+  {
+   "id": "height",
+   "kind": "max_dimension",
+   "dimension": "height",
+   "value_mm": 4000,
+   "text": "§ 32(2) StVZO.",
+   "source": "https://www.gesetze-im-internet.de/stvzo_2012/__32.html",
+   "status": "checked"
+  },
+  {
+   "id": "trailer_length",
+   "kind": "max_dimension",
+   "dimension": "trailer_length",
+   "value_mm": 12000,
+   "text": "§ 32(3) StVZO.",
+   "source": "https://www.gesetze-im-internet.de/stvzo_2012/__32.html",
+   "status": "checked"
+  },
+  {
+   "id": "combination_length",
+   "kind": "max_dimension",
+   "dimension": "combination_length",
+   "value_mm": 18000,
+   "text": "§ 32(4) StVZO.",
+   "source": "https://www.gesetze-im-internet.de/stvzo_2012/__32.html",
+   "status": "checked"
+  },
+  {
+   "id": "brakes",
+   "kind": "brake_required_above",
+   "kg": 750,
+   "basis": "gross",
+   "text": "§ 41 StVZO; two axles always need brakes.",
+   "source": "https://www.gesetze-im-internet.de/stvzo_2012/__41.html",
+   "status": "checked"
+  },
+  {
+   "id": "unbraked",
+   "kind": "unbraked_vs_tow",
+   "fraction": 0.5,
+   "plus_kg": 75,
+   "cap_kg": 750,
+   "single_axle_only": true,
+   "basis": "gross",
+   "text": "§ 42(2) StVZO.",
+   "source": "https://www.gesetze-im-internet.de/stvzo_2012/__42.html",
+   "status": "checked"
+  },
+  {
+   "id": "overrun",
+   "kind": "overrun_max",
+   "kg": 3500,
+   "basis": "gross",
+   "text": "§ 41(10) StVZO.",
+   "source": "https://www.gesetze-im-internet.de/stvzo_2012/__41.html",
+   "status": "checked"
+  },
+  {
+   "id": "nose_min",
+   "kind": "nose_min",
+   "fraction": 0.04,
+   "cap_kg": 25,
+   "text": "§ 44(3) StVZO, centre-axle trailers up to 3.5 t.",
+   "source": "https://www.gesetze-im-internet.de/stvzo_2012/__44.html",
+   "status": "checked"
+  },
+  {
+   "id": "jockey",
+   "kind": "nose_above_note",
+   "kg": 50,
+   "text": "a height-adjustable support (jockey wheel) is required (§ 44(2) StVZO).",
+   "source": "https://www.gesetze-im-internet.de/stvzo_2012/__44.html",
+   "status": "checked"
+  },
+  {
+   "id": "licence",
+   "kind": "licence",
+   "licences": [
+    {
+     "name": "B",
+     "any_of": [
+      {
+       "trailer_max_kg": 750
+      },
+      {
+       "combination_max_kg": 3500
+      }
+     ]
+    },
+    {
+     "name": "B96",
+     "any_of": [
+      {
+       "combination_max_kg": 4250
+      }
+     ],
+     "text": "Training of at least 7 h, no test."
+    },
+    {
+     "name": "BE",
+     "any_of": [
+      {
+       "trailer_max_kg": 3500
+      }
+     ]
+    }
+   ],
+   "beyond": "Over 3 500 kg: C1E.",
+   "source": "https://www.gesetze-im-internet.de/fev_2010/__6.html",
+   "status": "checked"
+  },
+  {
+   "id": "speed",
+   "kind": "speed",
+   "text": "80 km/h; 100 km/h on motorways only with Tempo 100 approval (9. AusnVO: trailer mass against the car's empty mass, dampers, tyres under 6 years).",
+   "source": "https://www.gesetze-im-internet.de/stvoausnv_9/BJNR317100998.html",
+   "status": "checked"
+  },
+  {
+   "id": "securing",
+   "kind": "note",
+   "text": "Load securing to the recognised rules of the art (§ 22 StVO; VDI 2700 in practice).",
+   "source": "https://www.gesetze-im-internet.de/stvo_2013/__22.html",
+   "status": "checked"
+  },
+  {
+   "id": "approval",
+   "kind": "note",
+   "text": "A self-built trailer needs an Einzelbetriebserlaubnis with an expert report (§ 21 StVZO).",
+   "source": "https://www.gesetze-im-internet.de/stvzo_2012/__21.html",
+   "status": "checked"
+  }
+ ]
+}

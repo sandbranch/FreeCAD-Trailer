@@ -1,0 +1,109 @@
+{
+ "id": "US-CA",
+ "name": "United States (California)",
+ "researched": "2026-12-11",
+ "research_file": "docs/trailer-rules/canada-us.md",
+ "rules": [
+  {
+   "id": "width",
+   "kind": "max_dimension",
+   "dimension": "width",
+   "value_mm": 2591,
+   "text": "8.5 ft (102 in).",
+   "source": "https://dot.ca.gov/programs/traffic-operations/legal-truck-access/legal-basis-truck-restrictions",
+   "status": "checked"
+  },
+  {
+   "id": "height",
+   "kind": "max_dimension",
+   "dimension": "height",
+   "value_mm": 4267,
+   "text": "14 ft.",
+   "source": "https://dot.ca.gov/programs/traffic-operations/legal-truck-access/legal-basis-truck-restrictions",
+   "status": "checked"
+  },
+  {
+   "id": "length",
+   "kind": "max_dimension",
+   "dimension": "trailer_length",
+   "value_mm": 12192,
+   "text": "40 ft single vehicle (CVC 35400).",
+   "source": "https://www.dot.ca.gov/programs/traffic-operations/legal-truck-access/vehicle-lengths",
+   "status": "checked"
+  },
+  {
+   "id": "combination_length",
+   "kind": "max_dimension",
+   "dimension": "combination_length",
+   "value_mm": 19812,
+   "text": "65 ft (CVC 35401).",
+   "source": "https://www.dot.ca.gov/programs/traffic-operations/legal-truck-access/vehicle-lengths",
+   "status": "checked"
+  },
+  {
+   "id": "brakes",
+   "kind": "brake_required_above",
+   "kg": 680,
+   "basis": "gross",
+   "text": "Trailer coach or camp trailer of 1 500 lb or more: brakes on two wheels (CVC 26303).",
+   "source": "https://california.public.law/codes/vehicle_code_section_26303",
+   "status": "search summary"
+  },
+  {
+   "id": "breakaway",
+   "kind": "requirement_above",
+   "kg": 680,
+   "basis": "gross",
+   "text": "a breakaway switch is required from 1 500 lb (DMV handbook DL 648 p. 34).",
+   "source": "https://www.dmv.ca.gov/portal/file/recreational-vehicles-trailers-handbook-pdf",
+   "status": "checked"
+  },
+  {
+   "id": "licence",
+   "kind": "licence",
+   "licences": [
+    {
+     "name": "Class C",
+     "any_of": [
+      {
+       "trailer_max_kg": 4536
+      }
+     ]
+    }
+   ],
+   "beyond": "Heavier travel trailers: non-commercial Class A (fifth wheels up to 15 000 lb on Class C with an endorsement).",
+   "source": "https://www.dmv.ca.gov/portal/file/recreational-vehicles-trailers-handbook-pdf",
+   "status": "checked"
+  },
+  {
+   "id": "nose",
+   "kind": "nose_guidance",
+   "min_fraction": 0.1,
+   "max_fraction": 0.15,
+   "text": "DMV handbook guidance, not law.",
+   "source": "https://www.dmv.ca.gov/portal/file/recreational-vehicles-trailers-handbook-pdf",
+   "status": "checked"
+  },
+  {
+   "id": "speed",
+   "kind": "speed",
+   "text": "55 mph when towing unless posted otherwise.",
+   "source": "https://www.dmv.ca.gov/portal/handbook/california-driver-handbook/safe-driving-cont2/",
+   "status": "checked"
+  },
+  {
+   "id": "hud",
+   "kind": "note",
+   "text": "A dwelling 8 ft or wider on a chassis is a HUD manufactured home unless certified to NFPA 1192 or ANSI A119.5 as an RV.",
+   "source": "https://www.ecfr.gov/current/title-24/subtitle-B/chapter-XX/part-3280/subpart-A/section-3280.2",
+   "status": "checked"
+  },
+  {
+   "id": "approval",
+   "kind": "note",
+   "text": "Home-built: 'specially constructed vehicle', VIN from DMV (CHP inspection from 6 001 lb unladen), safety inspection from 3 000 lb.",
+   "source": "https://www.dmv.ca.gov/portal/vehicle-registration/specially-constructed-vehicles/",
+   "status": "checked"
+  }
+ ]
+}

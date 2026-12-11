@@ -1,0 +1,114 @@
+{
+ "id": "GB",
+ "name": "Great Britain",
+ "researched": "2026-12-11",
+ "research_file": "docs/trailer-rules/uk-ireland.md",
+ "rules": [
+  {
+   "id": "width",
+   "kind": "max_dimension",
+   "dimension": "width",
+   "value_mm": 2550,
+   "text": "C&U reg 8.",
+   "source": "https://www.gov.uk/towing-with-car/weight-and-width-limits",
+   "status": "checked"
+  },
+  {
+   "id": "height",
+   "kind": "no_limit",
+   "dimension": "height",
+   "text": "No legal height limit; a travelling height notice is needed in the cab over 3 m.",
+   "source": "https://www.legislation.gov.uk/uksi/1986/1078/regulation/10",
+   "status": "checked"
+  },
+  {
+   "id": "length",
+   "kind": "max_dimension",
+   "dimension": "trailer_length_excl_drawbar",
+   "value_mm": 7000,
+   "text": "Behind a vehicle up to 3 500 kg; the A-frame is not counted.",
+   "source": "https://www.gov.uk/towing-with-car/weight-and-width-limits",
+   "status": "checked"
+  },
+  {
+   "id": "axles",
+   "kind": "min_axles_over_length",
+   "dimension": "trailer_length_excl_drawbar",
+   "length_mm": 7000,
+   "axles": 2,
+   "text": "IVA guidance for O1/O2 trailers.",
+   "source": "https://assets.publishing.service.gov.uk/media/6b0d84a1dd1c746a6c9dc12a/iva-trailers-guidance-notes.pdf",
+   "status": "checked"
+  },
+  {
+   "id": "brakes",
+   "kind": "brake_required_above",
+   "kg": 750,
+   "basis": "gross",
+   "text": "",
+   "source": "https://www.gov.uk/towing-with-car/trailer-and-towing-equipment",
+   "status": "checked"
+  },
+  {
+   "id": "unbraked",
+   "kind": "unbraked_vs_tow",
+   "fraction": 0.5,
+   "cap_kg": 750,
+   "basis": "gross",
+   "text": "C&U reg 87.",
+   "source": "https://www.legislation.gov.uk/uksi/1986/1078/regulation/87",
+   "status": "checked"
+  },
+  {
+   "id": "breakaway",
+   "kind": "requirement_above",
+   "kg": 1500,
+   "basis": "gross",
+   "text": "a breakaway cable is required (IVA); below that a breakaway cable or secondary coupling.",
+   "source": "https://www.gov.uk/towing-with-car/trailer-and-towing-equipment",
+   "status": "checked"
+  },
+  {
+   "id": "licence",
+   "kind": "licence",
+   "licences": [
+    {
+     "name": "B (includes BE since 16 Dec 2021)",
+     "any_of": [
+      {
+       "trailer_max_kg": 3500
+      }
+     ]
+    }
+   ],
+   "beyond": "Heavier: C1E.",
+   "source": "https://www.gov.uk/towing-with-car",
+   "status": "checked"
+  },
+  {
+   "id": "nose",
+   "kind": "nose_guidance",
+   "min_fraction": 0.05,
+   "max_fraction": 0.07,
+   "text": "Caravan and Motorhome Club guidance, not law.",
+   "source": "https://www.caravanclub.co.uk/advice-and-training/technical-advice/noseweights/",
+   "status": "search summary"
+  },
+  {
+   "id": "speed",
+   "kind": "speed",
+   "text": "50 mph single carriageway, 60 mph dual carriageway and motorway.",
+   "source": "https://www.gov.uk/speed-limits",
+   "status": "checked"
+  },
+  {
+   "id": "testing",
+   "kind": "requirement_above",
+   "kg": 3500,
+   "basis": "gross",
+   "text": "a living van over 3 500 kg needs ministry plates and annual testing.",
+   "source": "docs/trailer-rules/uk-ireland.md",
+   "status": "checked"
+  }
+ ]
+}

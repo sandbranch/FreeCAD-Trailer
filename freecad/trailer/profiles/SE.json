@@ -1,0 +1,148 @@
+{
+ "id": "SE",
+ "name": "Sweden",
+ "researched": "2026-12-11",
+ "research_file": "docs/trailer-rules/nordic.md",
+ "rules": [
+  {
+   "id": "width",
+   "kind": "max_dimension",
+   "dimension": "width",
+   "value_mm": 2600,
+   "text": "Including load (TrF 4 kap. 15 §).",
+   "source": "https://data.riksdagen.se/dokument/sfs-1998-1276.text",
+   "status": "checked"
+  },
+  {
+   "id": "height",
+   "kind": "no_limit",
+   "dimension": "height",
+   "text": "No general height limit in Sweden; local limits are signed (C17) where free height is under 4.5 m.",
+   "source": "https://data.riksdagen.se/dokument/sfs-1998-1276.text",
+   "status": "checked"
+  },
+  {
+   "id": "combination_length",
+   "kind": "max_dimension",
+   "dimension": "combination_length",
+   "value_mm": 24000,
+   "text": "TrF 4 kap. 17 §; no separate limit for the trailer alone.",
+   "source": "https://data.riksdagen.se/dokument/sfs-1998-1276.text",
+   "status": "checked"
+  },
+  {
+   "id": "brakes",
+   "kind": "brake_required_above",
+   "kg": 750,
+   "basis": "gross",
+   "text": "Service brake over 750 kg total weight (TSFS 2013:63 12 kap. 57 §).",
+   "source": "https://transportstyrelsen.se/TSFS/TSFS%202013_63k.pdf",
+   "status": "checked"
+  },
+  {
+   "id": "parking_brake",
+   "kind": "requirement_above",
+   "kg": 400,
+   "basis": "unladen",
+   "text": "a parking brake is required over 400 kg kerb weight (12 kap. 58 §).",
+   "source": "https://transportstyrelsen.se/TSFS/TSFS%202013_63k.pdf",
+   "status": "checked"
+  },
+  {
+   "id": "breakaway",
+   "kind": "requirement_above",
+   "kg": 750,
+   "basis": "gross",
+   "text": "an overrun brake must apply itself if the coupling breaks, except on a single-axle trailer up to 1 500 kg with a secondary coupling (12 kap. 100 §).",
+   "source": "https://transportstyrelsen.se/TSFS/TSFS%202013_63k.pdf",
+   "status": "checked"
+  },
+  {
+   "id": "unbraked",
+   "kind": "unbraked_vs_tow",
+   "fraction": 0.5,
+   "cap_kg": 750,
+   "basis": "gross",
+   "text": "Otherwise 40 or 30 km/h instead of 80 (TrF 4 kap. 20 §).",
+   "source": "https://data.riksdagen.se/dokument/sfs-1998-1276.text",
+   "status": "checked"
+  },
+  {
+   "id": "overrun",
+   "kind": "overrun_max",
+   "kg": 3500,
+   "basis": "gross",
+   "text": "80 km/h with overrun brakes only up to 3.5 t; heavier needs brakes worked from the car (TrF 4 kap. 20 §).",
+   "source": "https://data.riksdagen.se/dokument/sfs-1998-1276.text",
+   "status": "checked"
+  },
+  {
+   "id": "licence",
+   "kind": "licence",
+   "licences": [
+    {
+     "name": "B",
+     "any_of": [
+      {
+       "trailer_max_kg": 750
+      },
+      {
+       "combination_max_kg": 3500
+      }
+     ]
+    },
+    {
+     "name": "B96",
+     "any_of": [
+      {
+       "combination_max_kg": 4250
+      }
+     ],
+     "text": "Driving test, no theory test."
+    },
+    {
+     "name": "BE",
+     "any_of": [
+      {
+       "trailer_max_kg": 3500
+      }
+     ]
+    }
+   ],
+   "beyond": "A trailer over 3 500 kg needs a heavier licence and a heavier towing vehicle.",
+   "source": "https://www.transportstyrelsen.se/sv/vagtrafik/fordon/fordonsregler/regler-for-olika-fordonsslag/slap/slapvagn-husvagn/ ; https://www.transportstyrelsen.se/sv/vagtrafik/korkort/ta-korkort/valj-behorighet/personbil-och-latt-lastbil/b-utokad-personbil/",
+   "status": "checked"
+  },
+  {
+   "id": "nose",
+   "kind": "note",
+   "text": "No legal nose load limit in Sweden: the car's and the coupling's rated loads bind.",
+   "source": "https://www.transportstyrelsen.se/sv/vagtrafik/fordon/fordonsregler/regler-for-olika-fordonsslag/slap/slapvagn-husvagn/",
+   "status": "checked"
+  },
+  {
+   "id": "speed",
+   "kind": "speed",
+   "text": "80 km/h at most with a trailer; no 100 km/h scheme.",
+   "source": "https://data.riksdagen.se/dokument/sfs-1998-1276.text",
+   "status": "checked"
+  },
+  {
+   "id": "securing",
+   "kind": "securing",
+   "forward_g": 0.8,
+   "sideways_g": 0.5,
+   "rearward_g": 0.5,
+   "text": "TSFS 2017:25 7 §.",
+   "source": "https://www.transportstyrelsen.se/TSFS/TSFS%202017_25.pdf",
+   "status": "checked"
+  },
+  {
+   "id": "parked",
+   "kind": "note",
+   "text": "Parked long-term, a caravan or tiny house can count as a building and need bygglov (Boverket).",
+   "source": "https://www.boverket.se/sv/PBL-kunskapsbanken/lov--byggande/anmalningsplikt/vad-ar-en-byggnad/",
+   "status": "checked"
+  }
+ ]
+}

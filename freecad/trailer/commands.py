@@ -1,0 +1,150 @@
+"""GUI commands."""
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+from . import features, rules
+from .init_gui import ICON
+
+
+def _fit():
+    if Gui.ActiveDocument and Gui.ActiveDocument.ActiveView:
+        Gui.ActiveDocument.ActiveView.viewIsometric()
+        Gui.SendMsgToActiveView("ViewFit")
+
+
+def _check():
+    """The selected check, the check of a selected chassis, or the only one."""
+    doc = App.ActiveDocument
+    if doc is None:
+        return None
+    checks = [o for o in doc.Objects if features.is_type(o, features.TYPE_CHECK)]
+    for o in Gui.Selection.getSelection():
+        if features.is_type(o, features.TYPE_CHECK):
+            return o
+        for c in checks:
+            if c.Chassis == o or o in c.Parts:
+                return c
+    return checks[0] if len(checks) == 1 else None
+
+
+class NewCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "New trailer",
+                "ToolTip": "A trailer chassis (frame, axles, wheels, coupling) and a check that sums "
+                "everything on it and tests it against the rules of a country"}
+
+    def IsActive(self):
+        return True
+
+    def Activated(self):
+        from PySide import QtGui
+        ps = rules.profiles()
+        names = [f"{p.name} ({pid})" for pid, p in ps.items()]
+        name, ok = QtGui.QInputDialog.getItem(Gui.getMainWindow(), "Trailer",
+                                              "Country or state whose rules apply\n"
+                                              "(change it, or add more under AlsoCheck, at any time):",
+                                              names, 0, False)
+        if not ok:
+            return
+        pid = list(ps)[names.index(name)]
+        doc = App.ActiveDocument or App.newDocument("Trailer")
+        doc.openTransaction("New trailer")
+        features.make_trailer(doc, profile=pid)
+        doc.commitTransaction()
+        _fit()
+
+
+class PointMassCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "Point mass",
+                "ToolTip": "A mass at a point (water tank, battery, gear) added to the check; move it "
+                "with its Placement"}
+
+    def IsActive(self):
+        return _check() is not None
+
+    def Activated(self):
+        ck = _check()
+        doc = ck.Document
+        doc.openTransaction("Point mass")
+        ch = ck.Chassis
+        x = ch.DrawbarLength.Value + ch.BoxLength.Value / 2
+        pm = features.make_point_mass(doc, mass=20.0, position=(x, 0, ch.FrameTop.Value + 300))
+        ck.Parts = list(ck.Parts) + [pm]
+        doc.recompute()
+        doc.commitTransaction()
+
+
+class AddPartsCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "Add selected parts",
+                "ToolTip": "Count the selected solids in the check: mass from their volume and "
+                "material (set ShapeMaterial; without one 1000 kg/m3 is assumed and flagged)"}
+
+    def IsActive(self):
+        return _check() is not None and bool(Gui.Selection.getSelection())
+
+    def Activated(self):
+        ck = _check()
+        sel = [o for o in Gui.Selection.getSelection()
+               if o not in (ck, ck.Chassis) and o not in ck.Parts and hasattr(o, "Shape")]
+        ck.Document.openTransaction("Add parts")
+        ck.Parts = list(ck.Parts) + sel
+        ck.Document.recompute()
+        ck.Document.commitTransaction()
+
+
+class PlaceAxleCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "Place axle for nose load",
+                "ToolTip": "Move the axle group so the laden nose load is a chosen share of the mass"}
+
+    def IsActive(self):
+        return _check() is not None
+
+    def Activated(self):
+        from PySide import QtGui
+        ck = _check()
+        prof = rules.profiles().get(ck.Profile)
+        default = 7.0
+        for r in prof.rules if prof else []:
+            if r["kind"] == "nose_guidance":
+                default = (r["min_fraction"] + r["max_fraction"]) / 2 * 100
+        val, ok = QtGui.QInputDialog.getDouble(Gui.getMainWindow(), "Trailer",
+                                               "Nose load, % of the laden mass:", default, 0.0, 30.0, 1)
+        if not ok:
+            return
+        ck.Document.openTransaction("Place axle")
+        features.place_axle(ck, val / 100)
+        ck.Document.commitTransaction()
+
+
+class ReportCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "Report",
+                "ToolTip": "Masses, centre of gravity, nose and axle loads, and every check with "
+                "its source"}
+
+    def IsActive(self):
+        return _check() is not None
+
+    def Activated(self):
+        from PySide import QtGui
+        ck = _check()
+        ck.Document.recompute()
+        dlg = QtGui.QDialog(Gui.getMainWindow())
+        dlg.setWindowTitle("Trailer report")
+        lay = QtGui.QVBoxLayout(dlg)
+        te = QtGui.QPlainTextEdit(ck.Report)
+        te.setReadOnly(True)
+        te.setMinimumSize(760, 560)
+        lay.addWidget(te)
+        dlg.exec_()
+
+
+Gui.addCommand("Trailer_New", NewCommand())
+Gui.addCommand("Trailer_PointMass", PointMassCommand())
+Gui.addCommand("Trailer_AddParts", AddPartsCommand())
+Gui.addCommand("Trailer_PlaceAxle", PlaceAxleCommand())
+Gui.addCommand("Trailer_Report", ReportCommand())
