@@ -29,6 +29,8 @@ from dataclasses import dataclass, field
 
 from . import geom2d as G
 from . import materials
+from . import pieces as P
+from . import framing as Fr
 from .massmodel import MassItem, UNLADEN
 from .rules import FAIL, INFO, OK, WARN, Finding
 
@@ -64,15 +66,7 @@ SHEET_SIZES = {
 }
 
 
-def _acm_density():
-    s = materials.SHEETS["acm4"]
-    return s.mass_per_m2 / (s.thickness / 1000.0)
-
-
-def density(key):
-    if key == "acm4":
-        return _acm_density()
-    return materials.density(key)
+density = P.density
 
 
 @dataclass
@@ -138,59 +132,8 @@ class TeardropParams:
     sheet: str = "4 x 8 ft"
 
 
-@dataclass
-class Piece:
-    """A prism: polygon in (x, z), from y0 to y1, minus holes."""
-
-    name: str
-    component: str
-    material: str  # materials key, or "" for display only
-    poly: list
-    y0: float
-    y1: float
-    holes: list = field(default_factory=list)
-    moves: bool = False  # part of the hatch
-
-    @property
-    def area(self):
-        return abs(G.area(self.poly)) - sum(abs(G.area(h)) for h in self.holes)
-
-    @property
-    def volume(self):
-        return self.area * (self.y1 - self.y0)
-
-    @property
-    def mass(self):
-        return self.volume * density(self.material) * 1e-9 if self.material else 0.0
-
-    def centre(self):
-        a0 = abs(G.area(self.poly))
-        cx, cz = G.centroid(self.poly)
-        mx, mz = a0 * cx, a0 * cz
-        for h in self.holes:
-            ah = abs(G.area(h))
-            hx, hz = G.centroid(h)
-            mx -= ah * hx
-            mz -= ah * hz
-        a = self.area
-        if a <= 0:
-            return cx, (self.y0 + self.y1) / 2, cz
-        return mx / a, (self.y0 + self.y1) / 2, mz / a
-
-
-@dataclass
-class FlatPart:
-    """A part to cut from sheet stock: outline in its own plane."""
-
-    name: str
-    material: str
-    thickness: float
-    outline: list
-    count: int = 1
-    holes: list = field(default_factory=list)
-
-    def __post_init__(self):
-        self.thickness = round(self.thickness, 2)
+Piece = P.Piece
+FlatPart = P.FlatPart
 
 
 @dataclass
@@ -431,65 +374,28 @@ def build(p, chassis_params, wheels=()):
     else:
         fd, fw = p.frame_depth, p.frame_width
         hi = hw - fd - p.inner_ply
-        inner = G.offset(wall, fw, closed=True)
-        # Door frame inside the edge frame: where the opening is near the
-        # floor, the sill plate is the bottom of the door frame.
-        ring = G.clip_rect(inner, dx0 - fw, dx1 + fw, dz0 - fw, dz1 + fw)
-        rx0, rx1 = dx0 - fw, dx1 + fw
-        # Posts: every post_spacing, at the seams, none in the door frame.
-        ix0, _z0, ix1, _z1 = G.bbox(inner)
-        cand = [s for s in seams]
-        x = ix0 + fw / 2
-        while x <= ix1 - fw / 2:
-            cand.append(x)
-            x += p.post_spacing
-        cand.append(ix1 - fw / 2)
-        for x in sorted(cand):
-            if has_door and x + fw / 2 > rx0 - 1 and x - fw / 2 < rx1 + 1:
-                continue
-            if any(abs(x - q) < fw + 1 for q in post_xs):
-                if x in seams:
-                    post_xs = [q for q in post_xs if abs(x - q) >= fw + 1]
-                else:
-                    continue
-            post_xs.append(x)
-        post_xs.sort()
-        members = [(x - fw / 2, x + fw / 2) for x in post_xs]
-        if has_door:
-            members.append((rx0, rx1))
-        members.sort()
+        # Framing shared with every framed wall (framing.py): edge frame
+        # along the profile, posts every post_spacing and at the panel
+        # seams, a frame round the door (an opening clear of the floor).
+        framed = {}
+        for s in sorted(set([-1, 1])):
+            ops = [Fr.Opening(dx0, dz0, p.door_width, p.door_height, "window", fw, "Door")] \
+                if s in door_sides else []
+            framed[s] = Fr.frame_wall(wall, ops, fw, p.post_spacing, None, seams)
+        post_xs = framed[1].stud_us
         for s in (-1, 1):
             side = "left" if s < 0 else "right"
+            fr = framed[s]
             ya, yb = sorted((s * (hw - fd), s * hw))
-            pieces.append(Piece(f"Edge frame {side}", "wall framing", p.timber, wall, ya, yb, [inner]))
-            for k, x in enumerate(post_xs):
-                poly = G.clip_rect(inner, x - fw / 2, x + fw / 2)
-                if len(poly) >= 3 and abs(G.area(poly)) > fw * 20:
-                    pieces.append(Piece(f"Post {side} {k + 1}", "wall framing", p.timber, poly, ya, yb))
-            door_here = s in door_sides
-            if door_here:
-                pieces.append(Piece(f"Door frame {side}", "wall framing", p.timber, ring, ya, yb, [door]))
+            pieces.append(Piece(f"Edge frame {side}", "wall framing", p.timber, wall, ya, yb, [fr.inner]))
+            for name, poly in fr.members:
+                pieces.append(Piece(f"{name.replace('Stud', 'Post')} {side}", "wall framing", p.timber,
+                                    poly, ya, yb))
+            for name, poly, holes in fr.frames:
+                pieces.append(Piece(f"Door frame {side}", "wall framing", p.timber, poly, ya, yb, holes))
             if p.insulation:
-                edges = [ix0] + [e for m_ in members for e in m_] + [ix1]
-                for k in range(0, len(edges) - 1, 2):
-                    a, b = edges[k], edges[k + 1]
-                    if b - a < 1:
-                        continue
-                    cell = G.clip_rect(inner, a, b)
-                    if len(cell) >= 3:
-                        pieces.append(Piece(f"Insulation {side} {k // 2 + 1}", "insulation", "xps", cell, ya, yb))
-                if has_door and door_here:
-                    for zlo, zhi, where in ((-1e12, min(dz0 - fw, G.bbox(ring)[1]), "below"),
-                                            (dz1 + fw, 1e12, "above")):
-                        cell = G.clip_rect(inner, rx0, rx1, zlo, zhi)
-                        if len(cell) >= 3:
-                            pieces.append(Piece(f"Insulation {side} door {where}", "insulation", "xps",
-                                                cell, ya, yb))
-                elif has_door:
-                    # No door on this side: insulate the whole door zone.
-                    cell = G.clip_rect(inner, rx0, rx1)
-                    if len(cell) >= 3:
-                        pieces.append(Piece(f"Insulation {side} door zone", "insulation", "xps", cell, ya, yb))
+                for name, poly in fr.cells:
+                    pieces.append(Piece(f"Insulation {side} {name}", "insulation", "xps", poly, ya, yb))
             ya, yb = sorted((s * hi, s * (hw - fd)))
             pieces.append(Piece(f"Inner wall {side}", "walls", p.ply_material, wall, ya, yb, wall_holes(s)))
 

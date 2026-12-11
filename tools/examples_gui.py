@@ -96,7 +96,7 @@ try:
     Gui.activateWorkbench("TrailerWorkbench")
     App.ParamGet("User parameter:BaseApp/Preferences/View").SetBool("ShowNaviCube", False)
     from freecad.trailer import features as F
-    from freecad.trailer import report, rules
+    from freecad.trailer import rules
     from freecad.trailer import sheets as S
     from freecad.trailer import teardrop as T
     from freecad.trailer import teardrop_feature as TF

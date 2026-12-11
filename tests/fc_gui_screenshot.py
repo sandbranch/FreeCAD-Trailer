@@ -49,6 +49,15 @@ try:
     ck2.Parts = [body]
     doc2.recompute()
     log("teardrop", ck2.Status, f"{body.BodyMass:.1f} kg")
+
+    from freecad.trailer import house_feature as HF
+    from freecad.trailer import tinyhouse as TH
+    doc3 = App.newDocument("HouseGui")
+    grp3, ch3, ck3 = F.make_trailer(doc3, profile="US-CA", **TH.CHASSIS_PRESET)
+    house, hparts, hops = HF.make_house(ch3, doc3)
+    ck3.Parts = [house] + hparts
+    doc3.recompute()
+    log("house", ck3.Status, f"{sum(p.PartMass for p in hparts):.0f} kg")
 except Exception:
     log(traceback.format_exc())
 
@@ -94,6 +103,18 @@ def shoot():
         body.State = "Camp"
         doc2.recompute()
         look("teardrop_camp.png", c2, (c2[0] + 5200, -4200, 2600))
+
+        Gui.setActiveDocument(doc3.Name)
+        view = Gui.ActiveDocument.ActiveView
+        view.setCameraType("Perspective")
+        x3 = ch3.DrawbarLength.Value + ch3.BoxLength.Value / 2
+        c3 = (x3, 0, 2000)
+        look("house.png", c3, (x3 - 9000, -9500, 5200))
+        look("house_right.png", c3, (x3 + 7000, 9500, 4200))
+        for p in hparts:
+            p.XRay = True
+        doc3.recompute()
+        look("house_framing.png", c3, (x3 - 6000, -9500, 4200))
         log("TRAILER_GUI_OK")
     except Exception:
         log(traceback.format_exc())

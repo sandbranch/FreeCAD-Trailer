@@ -8,7 +8,7 @@ coupling and axle loads, the overall size, and runs the profile's checks.
 from dataclasses import dataclass, field
 
 from . import rules
-from .massmodel import PAYLOAD, UNLADEN, by_group, static_loads, summarize
+from .massmodel import UNLADEN, by_group, static_loads, summarize
 
 
 @dataclass

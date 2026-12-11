@@ -227,7 +227,77 @@ it, as it should, until "Place axle" moves the axle.
 Not modelled yet: front hatch (B10 variant), portholes and roof vent,
 galley crossbeams, wall blocking, fenders, the two-tone siding.
 
-**Next:** step 3, the stud-framed tiny house (A10).
+### Step 3 core done (2026-12-11): parts, tools and the tiny house (A10)
+
+David (2026-12-11): continue with other trailer and tiny house designs,
+"as modular as possible. So that the user has parts to pick from and tools
+to use to check the final design."
+
+**Part protocol (`pieces.py`).** Every part builds a PartModel: Pieces
+(a polygon in the xz, yz or xy plane extruded across the third axis, with
+holes; material or a fixed mass), findings, flat parts for sheet nesting,
+keep-out zones and timber lengths. `mass_items()` and `extent()` take a
+Pose or a FreeCAD Placement. A FreeCAD object joins the check by having
+proxy methods `mass_items`, `extent`, `findings` (and `model` for the
+interference check and bill of materials). The teardrop uses the same
+Piece and FlatPart.
+
+**Shared framing (`framing.py`).** Wall outline with notches (door, wheel
+well), edge frame, studs on a grid plus forced studs, king studs, cripples
+over and under windows, door headers as a deeper edge offset, cavities.
+Members, cavities and window frames tile the inside exactly (tested). The
+teardrop's side walls use it too (posts, door frame, foam).
+
+**Tiny house parts.** `studwall.py` (one wall, layers, openings, joining
+parameters: sheathing and cladding run past the ends, lining inset, facing
+tops dropped under the eaves, top line from the layout), `houseparts.py`
+(subfloor with joists moved off the crossmembers, wheel well box, gable or
+shed roof with rafters over the studs, ridge board, foam, sheathing,
+roofing, ceiling; loft), `tinyhouse.py` (layout: places every part, the
+corner and eave joins, wheel wells from the chassis wheels, stack-up and
+house checks; CHASSIS_PRESET a 20 ft deck trailer, estimates marked).
+FreeCAD: `house_feature.py` with TinyHouse (shared choices, no shape),
+HousePart (one per Role; lone wall when House is empty) and Opening
+objects; `interference.py` (OCC common over every part, weldment pairs
+inside the chassis skipped). Commands: Tiny house, Stud wall, Door or
+window, Interference check, Bill of materials.
+
+**Decisions:**
+
+- One object per part, not one body object: parts can be deleted, copied,
+  added; the TinyHouse object keeps the shared dimensions so corners and
+  eaves meet. Part properties that a house sets are not edited on the part.
+- Openings are objects listed on the wall (Position from the wall start:
+  left wall from the front, right wall from the rear, front wall from the
+  right, rear wall from the left).
+- Default door in the right wall (kerb side with right-hand traffic) in
+  the front quarter, ahead of the wheel wells.
+- The interference check skips pairs inside one plain solid compound (the
+  chassis is a weldment); parts built from pieces are checked inside too.
+
+**Verification (2026-12-11):** 45 pytest tests (framing tiles the wall
+exactly, studs, kings, lone wall mass, door width, joists off crossmembers,
+default house inside 13'6", gable and shed with no overlaps (sampled),
+mass range, loft too high fails, loft escape window, door over a wheel well
+fails, no wells when the wheels are outside). FreeCAD 26.3 headless: 211
+house solids valid, every volume equal to its piece, no overlap by OCC
+common over 1159 touching pairs, the check counts the house (1888 kg,
+unladen 2589 kg) and takes its height (3884 mm), interference check clean
+with chassis and wheels, shed roof, door over the well found, lone wall,
+bill, save, reopen, loft removed. Screenshots looked at.
+
+The default house is the shell only: Morrison's 400 to 600 lb/ft gives
+3630 to 5440 kg for 20 ft, so the mass per length check warns (425 kg/m)
+until interior, appliances, water and the deck boards are added. With the
+default small car as tow vehicle the check fails the house, as it should.
+
+Not modelled yet: deck boards and side flange, roof underlayment, interior
+walls, stairs and ladder, gutters, the house-to-trailer anchoring count.
+
+**Next:** the equipment catalogue (`docs/catalogue-sources.md`, research
+done 2026-12-11) as parts to pick from (tanks, batteries, fridges, gas
+cylinders, windows, axles...), then keep-out zones and the examples page
+with tiny houses.
 
 ## Conventions
 

@@ -17,7 +17,6 @@ OUT = os.path.join(SRC, "site")
 os.makedirs(OUT, exist_ok=True)
 
 from freecad.trailer import chassis as C  # noqa: E402
-from freecad.trailer import geom2d as G  # noqa: E402
 from freecad.trailer import sheets as S  # noqa: E402
 from freecad.trailer import teardrop as T  # noqa: E402
 

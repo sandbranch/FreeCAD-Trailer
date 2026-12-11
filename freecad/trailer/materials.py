@@ -53,6 +53,10 @@ MATERIALS = {
                  "(https://www.bewi.com/wp-content/uploads/2023/12/"
                  "BEWI-Jackodur-XPS-Technical-Data-Sheet-0225.pdf)", "checked",
                  "the value is a choice inside the checked range"),
+        Material("cedar", "Western red cedar", 368.0,
+                 FREECAD_CARDS + ": Western Red Cedar", "checked"),
+        Material("larch", "Larch", 577.0, FREECAD_CARDS + ": Western Larch", "checked"),
+        Material("hardwood", "Hardwood, generic", 735.0, FREECAD_CARDS + ": Hardwood", "checked"),
         Material("acrylic", "Acrylic glass (PMMA)", 1160.0,
                  FREECAD_CARDS + ": Acrylic-Glass-Generic", "checked"),
         Material("glass", "Glass", 2520.0, FREECAD_CARDS + ": Glass-Generic", "checked"),

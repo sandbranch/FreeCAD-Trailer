@@ -2,7 +2,7 @@
 <package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
   <name>Trailer</name>
   <description>Trailer-borne dwellings: teardrops, caravans, pop-tops, campers and tiny houses on wheels, with mass, balance and road-rule checks</description>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
   <date>2026-12-11</date>
   <maintainer email="sandquist@gmail.com">David</maintainer>
   <license file="LICENSE">LGPL-2.1-or-later</license>

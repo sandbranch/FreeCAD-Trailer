@@ -232,13 +232,41 @@ def clip_halfplane(poly, a, b, c):
     return clean(out)
 
 
+def despike(poly, tol=1e-6):
+    """Drop points that turn straight back along their line (the zero-width
+    spikes Sutherland-Hodgman leaves when it clips a non-convex polygon)."""
+    pts = clean(poly)
+    changed = True
+    while changed and len(pts) > 3:
+        changed = False
+        n = len(pts)
+        for i in range(n):
+            a, b, c = pts[i - 1], pts[i], pts[(i + 1) % n]
+            ux, uz = b[0] - a[0], b[1] - a[1]
+            vx, vz = c[0] - b[0], c[1] - b[1]
+            lu, lv = math.hypot(ux, uz), math.hypot(vx, vz)
+            if lu < tol or lv < tol:
+                del pts[i]
+                changed = True
+                break
+            if abs(ux * vz - uz * vx) <= tol * lu * lv and ux * vx + uz * vz < 0:
+                del pts[i]
+                pts = clean(pts)
+                changed = True
+                break
+    return pts
+
+
 def clip_rect(poly, x0=-1e12, x1=1e12, z0=-1e12, z1=1e12):
     """Part of poly inside an axis-aligned rectangle."""
+    clipped = False
     for a, b, c in ((1, 0, -x0), (-1, 0, x1), (0, 1, -z0), (0, -1, z1)):
         if not poly:
             break
-        poly = clip_halfplane(poly, a, b, c)
-    return poly
+        if abs(c) < 1e11:
+            poly = clip_halfplane(poly, a, b, c)
+            clipped = True
+    return despike(poly) if clipped and len(poly) > 3 else poly
 
 
 def rect(x0, z0, x1, z1):

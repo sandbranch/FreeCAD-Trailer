@@ -177,6 +177,90 @@ try:
     b4.DoorsBothSides = False
     doc4.recompute()
     check(b4.Shape.isValid() and b4.BodyMass > 0, f"teardrop reopened and edited: {b4.BodyMass:.1f} kg")
+    # ---------------------------------------------------------- tiny house
+    from freecad.trailer import house_feature as HF
+    from freecad.trailer import tinyhouse as TH
+
+    doc5 = App.newDocument("House")
+    _g5, ch5, ck5 = features.make_trailer(doc5, profile="US-CA", **TH.CHASSIS_PRESET)
+    house, parts, ops = HF.make_house(ch5, doc5)
+    ck5.Parts = [house] + parts
+    doc5.recompute()
+    roles = [p.Role for p in parts]
+    check(len(parts) == 9 and "Loft" in roles and "Wheel well left" in roles, f"house parts: {roles}")
+    check(len(ops) == 5, f"default openings: {[o.Label for o in ops]}")
+    allsolids, names = [], []
+    for part in parts:
+        m = part.Proxy.model(part)
+        sols = part.Shape.Solids
+        check(part.Shape.isValid() and len(sols) == len(m.pieces), f"{part.Label}: {len(sols)} solids valid")
+        vol_err = max(abs(s.Volume - pc.volume) / max(pc.volume, 1.0) for s, pc in zip(sols, m.pieces))
+        check(vol_err < 1e-6, f"{part.Label}: solid volumes equal the pieces' (worst {vol_err:.1e})")
+        for s, pc in zip(sols, m.pieces):
+            allsolids.append(s)
+            names.append(f"{part.Label}/{pc.name}")
+    overlap = 0.0
+    pairs = 0
+    for i in range(len(allsolids)):
+        bi = allsolids[i].BoundBox
+        for j in range(i + 1, len(allsolids)):
+            if bi.intersect(allsolids[j].BoundBox):
+                pairs += 1
+                v = allsolids[i].common(allsolids[j]).Volume
+                if v > 1.0:
+                    overlap += v
+                    log("overlap", names[i], names[j], round(v))
+    check(overlap < 1.0, f"house: no solids overlap ({len(allsolids)} solids, {pairs} touching pairs, "
+          f"{overlap:.1f} mm3)")
+    a5 = ck5.Proxy.analysis(ck5)[0]
+    house_mass = sum(p.PartMass for p in parts)
+    check(abs(a5.unladen.mass - house_mass - sum(i.mass for i in C.build(features.chassis_params(ch5)).mass_items))
+          < 0.5, f"check counts the house: {house_mass:.0f} kg, unladen {a5.unladen.mass:.0f} kg")
+    top = max(p.Shape.BoundBox.ZMax for p in parts)
+    check(abs(a5.design.height - top) < 0.5, f"check height from the parts: {a5.design.height:.0f} mm")
+    check("kg per metre" in ck5.Report and "Loft headroom" in ck5.Report, "house checks in the report")
+    log("stack-up:", house.StackUp.replace("\n", "; "))
+    log("house check:", ck5.Status)
+    for ln in ck5.Report.splitlines():
+        if "[FAIL]" in ln or "[WARN]" in ln:
+            log("  ", ln.strip())
+    from freecad.trailer import interference
+    il = interference.check_lines(ck5)
+    for ln in il:
+        log("  ", ln)
+    check(il == ["No solids overlap."], "interference check: house, chassis and wheels clear")
+    # Edit the house: shed roof, longer, no loft.
+    house.RoofType = "Shed"
+    house.Rise = 1000
+    doc5.recompute()
+    check(all(p.Shape.isValid() for p in parts), "shed roof rebuilt")
+    # A window moved onto a stud bay, a door over the wheel well fails.
+    door = [o for o in ops if o.Kind == "door"][0]
+    wr = [p for p in parts if p.Role == "Wall right"][0]
+    wl = wr.Proxy.placed(wr).params.notches[0]
+    door.Position = wl[0] + 100
+    doc5.recompute()
+    check("wheel well" in wr.Findings, "door over the wheel well found")
+    door.Position = TH.TinyHouseParams().length or 0.72 * ch5.BoxLength.Value
+    doc5.recompute()
+    # A lone wall, no house.
+    lone = HF.make_part(doc5, "Wall left", None, "Lone wall", WallLength=3000, WallHeight=2200)
+    doc5.recompute()
+    check(lone.Shape.isValid() and lone.PartMass > 0, f"lone wall: {lone.PartMass:.1f} kg")
+    lines = HF.bill(parts)
+    check(any("Timber" in ln for ln in lines) and any("total" in ln for ln in lines), "bill of materials")
+    for ln in lines:
+        log("  ", ln)
+    path5 = os.path.join(OUT, "house.FCStd")
+    doc5.saveAs(path5)
+    App.closeDocument(doc5.Name)
+    doc6 = App.openDocument(path5)
+    h6 = [o for o in doc6.Objects if features.is_type(o, HF.TYPE_HOUSE)][0]
+    h6.LoftLength = 0
+    doc6.recompute()
+    loft6 = [o for o in doc6.Objects if features.is_type(o, HF.TYPE_PART) and o.Role == "Loft"][0]
+    check(len(loft6.Shape.Solids) == 0, "house reopened, loft removed by LoftLength 0")
+
     log("TRAILER_HEADLESS_OK")
 except Exception:
     log(traceback.format_exc())

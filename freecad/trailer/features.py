@@ -21,7 +21,7 @@ import FreeCAD as App
 import Part
 
 from . import chassis as C
-from . import materials, report, rules
+from . import report, rules
 from .massmodel import PAYLOAD, UNLADEN, MassItem
 
 TYPE_CHASSIS = "Trailer::Chassis"

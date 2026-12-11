@@ -2,11 +2,11 @@
 
 A FreeCAD workbench for teardrops, caravans, pop-tops,
 off-road campers and tiny houses on wheels. It models the trailer and
-the body on it, and check the design as you work: total mass against the
+the body on it, and checks the design as you work: total mass against the
 licence and brake limits, axle position and nose load from the centre of
 gravity, side-to-side balance, and the size limits of your country.
 
-Version 0.2: the trailer core and the teardrop body.
+Version 0.3: the trailer core, the teardrop body and the stud-framed tiny house.
 
 **Trailer core.** A chassis (frame of rectangular hollow sections, A-frame or
 single drawbar, one to three axles, wheels, coupling), point masses for
@@ -37,6 +37,29 @@ trailer: the wall panels come out as its 14, 48 and 44 in sections.
 ![Camp state: hatch open on its struts](docs/images/teardrop_camp.png)
 
 ![Sheet layout](docs/images/teardrop_sheets.png)
+
+**Tiny house, built from parts.** "Tiny house" puts a stud-framed house on
+a 20 ft deck trailer as separate parts you can keep, delete or add to: the
+subfloor (joists kept clear of the chassis crossmembers, foam, plywood,
+finish floor), a wheel well box each side, four stud walls (plates, studs
+every 24 in, king studs and headers round each door and window, foam,
+sheathing run down over the floor edge, cladding, lining), a gable or shed
+roof (rafters over the studs, ridge, foam, sheathing, steel roofing,
+ceiling) and a loft. A TinyHouse object holds the shared choices (size,
+roof, wall build-up, loft) so the corners and eaves always meet; doors
+and windows are their own objects listed on each wall. "Stud wall" makes a
+lone wall for anything else. The house checks the height stack-up and loft
+headroom, the room under the loft and the loft escape window (Morrison), a
+door over a wheel well, door width, joists over crossmembers (Louche) and
+the mass per metre against Morrison's rule of thumb.
+
+Tools for any design: "Interference check" finds solids that overlap
+anywhere on the trailer (a wall through the roof, a tank in a wheel well),
+and "Bill of materials" lists timber lengths by section, sheet areas and
+masses by component.
+
+![Tiny house on its trailer](docs/images/house.png)
+![Its framing](docs/images/house_framing.png)
 
 Coordinates: x rearward from the coupling at the origin, y to the right,
 z up from the road; millimetres and kilograms.

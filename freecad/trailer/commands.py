@@ -227,3 +227,166 @@ Gui.addCommand("Trailer_Report", ReportCommand())
 Gui.addCommand("Trailer_Teardrop", TeardropCommand())
 Gui.addCommand("Trailer_Hatch", HatchCommand())
 Gui.addCommand("Trailer_SheetLayout", SheetLayoutCommand())
+
+
+# ------------------------------------------------------------- tiny house
+
+
+def _house():
+    from . import house_feature as HF
+    doc = App.ActiveDocument
+    if doc is None:
+        return None
+    for o in Gui.Selection.getSelection():
+        if features.is_type(o, HF.TYPE_HOUSE):
+            return o
+        if features.is_type(o, HF.TYPE_PART) and o.House is not None:
+            return o.House
+    houses = [o for o in doc.Objects if features.is_type(o, HF.TYPE_HOUSE)]
+    return houses[0] if len(houses) == 1 else None
+
+
+def _selected_wall():
+    from . import house_feature as HF
+    from . import tinyhouse as TH
+    for o in Gui.Selection.getSelection():
+        if features.is_type(o, HF.TYPE_PART) and o.Role in TH.WALLS:
+            return o
+    return None
+
+
+def _group_with(ck, objs):
+    for g in ck.InList:
+        if g.isDerivedFrom("App::DocumentObjectGroup"):
+            g.addObjects(objs)
+            return
+
+
+class TinyHouseCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "Tiny house",
+                "ToolTip": "A stud-framed house on the trailer as separate parts (floor, wheel wells, four "
+                "walls with doors and windows, roof, loft), all counted in the check. With no trailer "
+                "yet, a 20 ft deck trailer is made first"}
+
+    def IsActive(self):
+        return True
+
+    def Activated(self):
+        from . import house_feature as HF
+        from . import tinyhouse as TH
+        ck = _check()
+        doc = App.ActiveDocument or App.newDocument("TinyHouse")
+        doc.openTransaction("Tiny house")
+        if ck is None:
+            _g, _ch, ck = features.make_trailer(doc, profile="US-CA", **TH.CHASSIS_PRESET)
+        house, parts, ops = HF.make_house(ck.Chassis, doc)
+        ck.Parts = list(ck.Parts) + [house] + parts
+        grp = doc.addObject("App::DocumentObjectGroup", "House")
+        grp.addObjects([house] + parts)
+        og = doc.addObject("App::DocumentObjectGroup", "Openings")
+        og.addObjects(ops)
+        grp.addObject(og)
+        _group_with(ck, [grp])
+        doc.recompute()
+        doc.commitTransaction()
+        _fit()
+
+
+class WallCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "Stud wall",
+                "ToolTip": "A lone stud wall (framing, sheathing, cladding, lining) sized by its own "
+                "properties: place it with its Placement. Counted in the check"}
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        from . import house_feature as HF
+        doc = App.ActiveDocument
+        doc.openTransaction("Stud wall")
+        w = HF.make_part(doc, "Wall left", None, "Wall")
+        ck = _check()
+        if ck is not None:
+            ck.Parts = list(ck.Parts) + [w]
+            _group_with(ck, [w])
+        doc.recompute()
+        doc.commitTransaction()
+
+
+class OpeningCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "Door or window",
+                "ToolTip": "Add a window to the selected wall (set Kind to door for a door); its framing, "
+                "header and the holes in the facing follow"}
+
+    def IsActive(self):
+        return _selected_wall() is not None
+
+    def Activated(self):
+        from . import house_feature as HF
+        wall = _selected_wall()
+        doc = wall.Document
+        doc.openTransaction("Door or window")
+        op = HF.make_opening(doc, "window", 1000.0, 900.0, name="Window")
+        wall.Openings = list(wall.Openings) + [op]
+        for g in wall.InList:
+            if g.isDerivedFrom("App::DocumentObjectGroup"):
+                for sub in g.Group:
+                    if sub.isDerivedFrom("App::DocumentObjectGroup") and sub.Label.startswith("Openings"):
+                        sub.addObject(op)
+        doc.recompute()
+        doc.commitTransaction()
+
+
+def _show(title, lines):
+    from PySide import QtGui
+    dlg = QtGui.QDialog(Gui.getMainWindow())
+    dlg.setWindowTitle(title)
+    lay = QtGui.QVBoxLayout(dlg)
+    te = QtGui.QPlainTextEdit("\n".join(lines))
+    te.setReadOnly(True)
+    te.setMinimumSize(700, 500)
+    lay.addWidget(te)
+    dlg.exec_()
+
+
+class BillCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "Bill of materials",
+                "ToolTip": "Timber lengths by section, sheet areas and masses by component of the "
+                "selected house parts (or all of them)"}
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        from . import house_feature as HF
+        sel = [o for o in Gui.Selection.getSelection() if features.is_type(o, HF.TYPE_PART)]
+        if not sel:
+            sel = [o for o in App.ActiveDocument.Objects if features.is_type(o, HF.TYPE_PART)]
+        _show("Bill of materials", HF.bill(sel))
+
+
+class InterferenceCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "Interference check",
+                "ToolTip": "Find solids that overlap among the chassis and every part in the check "
+                "(walls through the roof, a tank in a wheel well)"}
+
+    def IsActive(self):
+        return _check() is not None
+
+    def Activated(self):
+        from . import interference
+        ck = _check()
+        ck.Document.recompute()
+        _show("Interference check", interference.check_lines(ck))
+
+
+Gui.addCommand("Trailer_TinyHouse", TinyHouseCommand())
+Gui.addCommand("Trailer_Wall", WallCommand())
+Gui.addCommand("Trailer_Opening", OpeningCommand())
+Gui.addCommand("Trailer_Bill", BillCommand())
+Gui.addCommand("Trailer_Interference", InterferenceCommand())
