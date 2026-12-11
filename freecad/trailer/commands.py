@@ -385,6 +385,41 @@ class InterferenceCommand:
         _show("Interference check", interference.check_lines(ck))
 
 
+class EquipmentCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "Equipment",
+                "ToolTip": "Pick a battery, tank, gas cylinder, fridge, solar panel, toilet, heater... from "
+                "the catalogue of real products with sourced masses; place it with its Placement. Water "
+                "and gas count as payload by how full they are"}
+
+    def IsActive(self):
+        return _check() is not None
+
+    def Activated(self):
+        from PySide import QtGui
+        from . import catalogue as K
+        from . import equipment_feature as EF
+        names = [f"{it.category}: {it.label} ({it.mass:g} kg{'' if it.status == 'checked' else ', ' + it.status})"
+                 for it in K.ITEMS]
+        name, ok = QtGui.QInputDialog.getItem(Gui.getMainWindow(), "Equipment", "Item:", names, 0, False)
+        if not ok:
+            return
+        it = K.ITEMS[names.index(name)]
+        ck = _check()
+        ch = ck.Chassis
+        doc = ck.Document
+        doc.openTransaction("Equipment")
+        pos = (ch.DrawbarLength.Value + ch.BoxLength.Value / 2, 0.0, ch.FrameTop.Value + 150.0)
+        eq = EF.make_equipment(doc, it.key, pos)
+        ck.Parts = list(ck.Parts) + [eq]
+        _group_with(ck, [eq])
+        doc.recompute()
+        doc.commitTransaction()
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(eq)
+
+
+Gui.addCommand("Trailer_Equipment", EquipmentCommand())
 Gui.addCommand("Trailer_TinyHouse", TinyHouseCommand())
 Gui.addCommand("Trailer_Wall", WallCommand())
 Gui.addCommand("Trailer_Opening", OpeningCommand())

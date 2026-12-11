@@ -229,6 +229,37 @@ try:
     for ln in il:
         log("  ", ln)
     check(il == ["No solids overlap."], "interference check: house, chassis and wheels clear")
+    # Equipment from the catalogue inside the house, and a product window.
+    from freecad.trailer import equipment_feature as EF
+    lay5 = HF.house_layout(house)
+    xf, deck = lay5.origin
+    floor_z = deck + lay5.finish_top
+    before = ck5.Proxy.analysis(ck5)[0]
+    eqs = [EF.make_equipment(doc5, "fridge_230v_97l", (xf + 900, 700, floor_z)),
+           EF.make_equipment(doc5, "water_tank_100l", (xf + 1500, -650, floor_z), fill=50),
+           EF.make_equipment(doc5, "lifepo4_12v_100ah", (xf + 2200, -800, floor_z)),
+           EF.make_equipment(doc5, "propane_steel_11kg", (xf + 2600, -800, floor_z))]
+    ck5.Parts = list(ck5.Parts) + eqs
+    doc5.recompute()
+    after = ck5.Proxy.analysis(ck5)[0]
+    d_un = after.unladen.mass - before.unladen.mass
+    d_pay = after.laden.mass - after.unladen.mass - (before.laden.mass - before.unladen.mass)
+    check(abs(d_un - (30 + 5.4 + 14 + 14.8)) < 1e-6 and abs(d_pay - (50 + 11)) < 1e-6,
+          f"equipment: {d_un:.1f} kg unladen, {d_pay:.1f} kg payload (half a tank of water, the gas)")
+    check(interference.check_lines(ck5) == ["No solids overlap."], "equipment stands clear of the house")
+    eqs[1].Placement.Base.z = floor_z - 60
+    doc5.recompute()
+    il = interference.check_lines(ck5)
+    check(len(il) > 1 and any("Finish floor" in ln for ln in il), f"tank sunk in the floor found: {il[1:3]}")
+    eqs[1].Placement.Base.z = floor_z
+    w1 = [o for o in ops if o.Label == "Window_L1"][0]
+    wl = [p for p in parts if p.Role == "Wall left"][0]
+    m_est = wl.PartMass
+    w1.Product = "window_hinged_700x450"
+    w1.Width, w1.Height = 745, 481
+    doc5.recompute()
+    win = [pc for pc in wl.Proxy.model(wl).pieces if pc.name == "Window_L1"][0]
+    check(abs(win.mass - 6.5) < 1e-9, f"catalogue window mass on the wall ({m_est:.1f} -> {wl.PartMass:.1f} kg)")
     # Edit the house: shed roof, longer, no loft.
     house.RoofType = "Shed"
     house.Rise = 1000

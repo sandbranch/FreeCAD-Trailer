@@ -53,6 +53,14 @@ headroom, the room under the loft and the loft escape window (Morrison), a
 door over a wheel well, door width, joists over crossmembers (Louche) and
 the mass per metre against Morrison's rule of thumb.
 
+**Equipment.** A catalogue of 50 real products with sourced masses and
+sizes (batteries, fridges, water tanks, gas cylinders, solar panels,
+windows, doors, roof vents, mattresses, toilets, heaters, stoves, running
+gear), named by type. Place one in the model; its empty mass counts as
+unladen and what it holds (water, gas) as payload, by how full it is.
+Every figure links to its source in [docs/catalogue-sources.md](docs/catalogue-sources.md);
+figures not read at the source are flagged in the report.
+
 Tools for any design: "Interference check" finds solids that overlap
 anywhere on the trailer (a wall through the roof, a tank in a wheel well),
 and "Bill of materials" lists timber lengths by section, sheet areas and

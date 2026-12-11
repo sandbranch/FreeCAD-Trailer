@@ -22,6 +22,7 @@ the solids' volumes times their densities.
 import FreeCAD as App
 import Part
 
+from . import catalogue as K
 from . import features as F
 from . import framing as Fr
 from . import houseparts as H
@@ -147,9 +148,12 @@ def openings_of(wall):
     for o in getattr(wall, "Openings", []) or []:
         if not F.is_type(o, TYPE_OPENING):
             continue
+        mass = o.Mass if o.Mass > 0 else None
+        prod = getattr(o, "Product", "none")
+        if mass is None and prod != "none":
+            mass = K.item(prod).mass
         out.append(Fr.Opening(o.Position.Value, o.Sill.Value if o.Kind == "window" else 0.0, o.Width.Value,
-                              o.Height.Value, o.Kind, o.Header.Value, o.Label,
-                              o.Mass if o.Mass > 0 else None))
+                              o.Height.Value, o.Kind, o.Header.Value, o.Label, mass))
     return out
 
 
@@ -392,7 +396,13 @@ class Opening:
             F._add(obj, "App::PropertyLength" if prop != "Position" else "App::PropertyDistance", prop,
                    "Opening", doc, val)
         F._add(obj, "App::PropertyFloat", "Mass", "Opening",
-               "kg of the door or window unit; 0 = estimate from the wall (flagged)", 0.0)
+               "kg of the door or window unit; 0 = the Product's, or an estimate from the wall (flagged)",
+               0.0)
+        keys = ["none"] + [it.key for it in K.ITEMS if it.category == "Windows and doors"]
+        if "Product" not in obj.PropertiesList:
+            obj.addProperty("App::PropertyEnumeration", "Product", "Opening",
+                            "A catalogue window or door: its mass is used when Mass is 0")
+            obj.Product = keys
 
     def onDocumentRestored(self, obj):
         self.setup(obj)

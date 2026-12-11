@@ -15,8 +15,8 @@ class TrailerWorkbench(Gui.Workbench):
     def Initialize(self):
         from . import commands  # noqa: F401  registers the commands
 
-        cmds = ["Trailer_New", "Trailer_PointMass", "Trailer_AddParts", "Trailer_PlaceAxle",
-                "Trailer_Report"]
+        cmds = ["Trailer_New", "Trailer_Equipment", "Trailer_PointMass", "Trailer_AddParts",
+                "Trailer_PlaceAxle", "Trailer_Report"]
         bodies = ["Trailer_Teardrop", "Trailer_Hatch", "Trailer_SheetLayout"]
         house = ["Trailer_TinyHouse", "Trailer_Wall", "Trailer_Opening"]
         tools = ["Trailer_Interference", "Trailer_Bill"]

@@ -294,10 +294,20 @@ default small car as tow vehicle the check fails the house, as it should.
 Not modelled yet: deck boards and side flange, roof underlayment, interior
 walls, stairs and ladder, gutters, the house-to-trailer anchoring count.
 
-**Next:** the equipment catalogue (`docs/catalogue-sources.md`, research
-done 2026-12-11) as parts to pick from (tanks, batteries, fridges, gas
-cylinders, windows, axles...), then keep-out zones and the examples page
-with tiny houses.
+**Equipment catalogue (2026-12-11).** `catalogue.py`: 50 items from
+`docs/catalogue-sources.md` (batteries, fridges, water, gas, solar,
+windows and doors, vents, mattresses, toilets, heating, cooking, running
+gear), generic labels (no brand names, tested), source URL and status on
+each; anything not read at the source is flagged in the report. Empty
+mass counts as unladen, contents (water, gas) as payload by Fill.
+`equipment_feature.py`: Equipment object (box or cylinder of the real size,
+placed by its Placement, base centre at the origin), command Equipment.
+Openings take a catalogue window or door as Product for their mass.
+Gaps: no 1000 kg braked axle, no EU trailer wheel mass, no overrun coupling
+mass (listed in the sources file).
+
+**Next:** keep-out zones (hatch swing, door swing, headroom) checked against
+any part, the examples page with tiny houses, then step 4 (lifting roof).
 
 ## Conventions
 
