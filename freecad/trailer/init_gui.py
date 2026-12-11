@@ -17,8 +17,10 @@ class TrailerWorkbench(Gui.Workbench):
 
         cmds = ["Trailer_New", "Trailer_PointMass", "Trailer_AddParts", "Trailer_PlaceAxle",
                 "Trailer_Report"]
+        bodies = ["Trailer_Teardrop", "Trailer_Hatch", "Trailer_SheetLayout"]
         self.appendToolbar("Trailer", cmds)
-        self.appendMenu("Trailer", cmds)
+        self.appendToolbar("Trailer bodies", bodies)
+        self.appendMenu("Trailer", cmds + ["Separator"] + bodies)
 
     def GetClassName(self):
         return "Gui::PythonWorkbench"

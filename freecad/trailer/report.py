@@ -134,3 +134,13 @@ def other_profile_lines(design, profile, tow):
         if f.source:
             lines.append(f"         source: {f.source}" + (f" ({f.status})" if f.status else ""))
     return lines
+
+
+def finding_lines(findings):
+    """Report lines for a list of findings, with sources."""
+    lines = []
+    for f in findings:
+        lines.append(f"  [{MARK.get(f.level, f.level)}] {f.text}")
+        if f.source and f.level != rules.OK:
+            lines.append(f"         source: {f.source}" + (f" ({f.status})" if f.status else ""))
+    return lines

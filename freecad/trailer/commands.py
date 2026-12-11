@@ -143,8 +143,87 @@ class ReportCommand:
         dlg.exec_()
 
 
+def _teardrop():
+    """The selected teardrop body, or the only one."""
+    from . import teardrop_feature as TF
+    doc = App.ActiveDocument
+    if doc is None:
+        return None
+    for o in Gui.Selection.getSelection():
+        if features.is_type(o, TF.TYPE_TEARDROP):
+            return o
+    bodies = [o for o in doc.Objects if features.is_type(o, TF.TYPE_TEARDROP)]
+    return bodies[0] if len(bodies) == 1 else None
+
+
+class TeardropCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "Teardrop body",
+                "ToolTip": "A teardrop body on the chassis: profile curve, framed walls, spars, skin, "
+                "doors, bed box, galley and hatch, counted in the check"}
+
+    def IsActive(self):
+        return _check() is not None
+
+    def Activated(self):
+        from . import teardrop_feature as TF
+        ck = _check()
+        doc = ck.Document
+        doc.openTransaction("Teardrop body")
+        body = TF.make_teardrop(ck.Chassis, doc)
+        ck.Parts = list(ck.Parts) + [body]
+        for g in ck.InList:
+            if g.isDerivedFrom("App::DocumentObjectGroup"):
+                g.addObject(body)
+        doc.recompute()
+        doc.commitTransaction()
+        _fit()
+
+
+class HatchCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "Open or close the hatch",
+                "ToolTip": "Switch the teardrop between its travel state (hatch closed, used by the "
+                "checks) and its camp state (hatch open)"}
+
+    def IsActive(self):
+        return _teardrop() is not None
+
+    def Activated(self):
+        body = _teardrop()
+        body.Document.openTransaction("Hatch")
+        body.State = "Camp" if body.State == "Travel" else "Travel"
+        body.Document.recompute()
+        body.Document.commitTransaction()
+
+
+class SheetLayoutCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "Sheet layout (DXF)",
+                "ToolTip": "Nest the teardrop's plywood parts on sheets and save the cutting layout "
+                "as DXF"}
+
+    def IsActive(self):
+        return _teardrop() is not None
+
+    def Activated(self):
+        from PySide import QtGui
+        from . import teardrop_feature as TF
+        body = _teardrop()
+        path, _f = QtGui.QFileDialog.getSaveFileName(Gui.getMainWindow(), "Sheet layout",
+                                                     body.Label + "-sheets.dxf", "DXF (*.dxf)")
+        if not path:
+            return
+        lines = TF.export_dxf(body, path)
+        QtGui.QMessageBox.information(Gui.getMainWindow(), "Sheet layout",
+                                      "\n".join(lines) + f"\n\nSaved {path}")
+
+
 Gui.addCommand("Trailer_New", NewCommand())
 Gui.addCommand("Trailer_PointMass", PointMassCommand())
 Gui.addCommand("Trailer_AddParts", AddPartsCommand())
 Gui.addCommand("Trailer_PlaceAxle", PlaceAxleCommand())
 Gui.addCommand("Trailer_Report", ReportCommand())
+Gui.addCommand("Trailer_Teardrop", TeardropCommand())
+Gui.addCommand("Trailer_Hatch", HatchCommand())
+Gui.addCommand("Trailer_SheetLayout", SheetLayoutCommand())

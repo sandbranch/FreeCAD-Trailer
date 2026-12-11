@@ -171,7 +171,63 @@ AlsoCheck, save, reopen, edit); GUI screenshots under xvfb looked at, copies
 in `docs/images/`. A 7 % nose load passes in SE, DE, GB and NSW and warns
 in California (DMV guidance 10 to 15 %).
 
-**Next:** step 2, the teardrop body.
+### Step 2 done (2026-12-11): the teardrop body (A1)
+
+**Code:** `geom2d.py` (side-view polygons: shoelace area and centroid,
+mitred offsets with bevels and loop removal, clipping, Catmull-Rom spline,
+Douglas-Peucker), `teardrop.py` (TeardropParams, build() into Pieces, each
+a polygon in x-z extruded across y, so the core's mass equals FreeCAD's
+solid volume; FlatParts for cutting), `sheets.py` (shelf nesting by
+bounding box, copies of thin curved parts nested inside each other by
+their true outlines first; R12 DXF of LINE and TEXT), `teardrop_feature.py`
+(TeardropBody: one Part::FeaturePython for the whole body, linked to the
+chassis; ViewProvider colours solids by component, X-ray view). Commands:
+Teardrop body, Open or close the hatch, Sheet layout (DXF). TrailerCheck
+now takes a body's travel-state extent and its own findings.
+
+**Decisions:**
+
+- Profile = smooth curve through points (fractions of length and height),
+  as the book's bent batten; or a sketch in the XZ plane with the open top
+  curve. Arcs and ellipses (the TnTTT way) are not offered separately: a
+  spline through points covers them.
+- Body defaults from the book: walls "oversize by another foot in each
+  direction" beyond a 4 x 8 sheet (p. 74) and sections of 14 + 48 + 44 in
+  (p. 48) give a 106 in profile on the 8 ft frame, rear flush, front 10 in
+  over the drawbar; 12 ft hitch to bumper (p. 55) agrees.
+- Panel seams: a door section one sheet wide centred on the door, the rest
+  in sheet widths. Reproduces the book's three sections per side.
+- Door frame clipped inside the edge frame: with a low sill the sill plate
+  is the bottom of the door frame. Galley bulkhead runs up to the deeper of
+  spars and hatch ribs.
+- Mass items per component (roof aluminium, wall framing, spars...), in
+  the travel state; camp state only moves the hatch.
+- Estimates, marked in TeardropParams: door sill 50 mm, open angle 80
+  degrees, strut mounts (tuned so the book's strut lengths fit: 341 mm
+  closed, 493 mm open), counter and upper shelf heights and depths.
+
+**Verification (2026-12-11):** 32 pytest tests (geometry; book sections
+14/48/44 in; inner wall panels within the book's seven 1/2 in sheets; all
+book checks pass by default and fail when broken; spars every 5 in; mass
+between a bare commercial teardrop, 336 kg, and the author's own estimate,
+635 kg; single plywood wall a little lighter, as p. 39 says; camp state
+keeps travel mass and extent; no overlaps between convex pieces and the
+rest; layout parts on their sheets without overlap; R12 DXF). FreeCAD
+26.3 headless: 92 solids valid, every solid's volume equals its piece's
+(1e-12), no two solids overlap (OCC common on every touching pair), check
+counts the body, camp state, DXF, sketch profile, save, reopen, edit.
+Screenshots under xvfb looked at; copies in `docs/images/`.
+
+Body 302 kg on the default chassis, 437 kg unladen in all (the book author
+estimates his own at about 635 kg dry, with battery, mattress, fenders
+and hardware this model leaves out). On the default axle position the
+nose load is 82 kg, over the example car's 75 kg: the Swedish check fails
+it, as it should, until "Place axle" moves the axle.
+
+Not modelled yet: front hatch (B10 variant), portholes and roof vent,
+galley crossbeams, wall blocking, fenders, the two-tone siding.
+
+**Next:** step 3, the stud-framed tiny house (A10).
 
 ## Conventions
 

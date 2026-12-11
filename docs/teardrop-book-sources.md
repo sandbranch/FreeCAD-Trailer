@@ -3,8 +3,9 @@
 Used by the trailer core (step 1: chassis size, drawbar, axle position,
 wheels, coupling, mass budget, nose load check) and the teardrop body
 generator (step 2: side profile, walls, spars, skin, bed box, galley hatch,
-doors). No code exists yet, so the Model column names the planned
-parameter or check; rename it here when the code lands. Facts and
+doors). The Model column names the property or check in the code
+(`teardrop.py`, `teardrop_feature.py`, `chassis.py`); "not modelled" where
+nothing uses the fact yet. Facts and
 dimensions only, paraphrased, with printed page numbers.
 
 Matt Berger, *The Handmade Teardrop Trailer: Design and Build a Classic
@@ -61,22 +62,22 @@ number is:
 
 | What | Book | Page | Kind | Model |
 |---|---|---|---|---|
-| Simple box | keep each side panel within one 4 x 8 ft sheet and the body is essentially a box; use bought doors, windows, vents | p. 29 | guidance | plywood layout check: flag a profile larger than one sheet |
-| Profile size | the author's walls are about a foot larger than a 4 x 8 ft sheet each way, so each side is three vertical 4 x 8 ft sheets of 1/2 in birch plywood (kitchen, door, front panel) | pp. 74, 75 | example | side profile spans more than one sheet: wall split into three panels on the plywood layout |
-| Wall sections | galley section cut from a sheet 56 in tall by 44 in wide; centre door section 56 in by 48 in; front headboard section 48 in by 14 in | p. 48 | example | validation profile: about 106 in body length, 56 in wall height |
-| Drawing the curve | bend a long thin cedar strip end to end, clamp, eyeball, trace; carry the curve from one panel to the next; fair with a block plane | pp. 75-79 | description | profile as spline through control points (a batten), not arcs only |
-| Wall build-up | 1/2 in plywood inner wall + 2 x 2 framing (actually 1-1/2 in) = 2 in; screws 1-5/8 in so they stop short of the inner face | p. 95 | example | wall layers: 12.7 ply, 38 frame |
-| Lighter alternative | many teardrops use one 3/4 in plywood wall with aluminium siding, no framing; a little lighter and strong enough with good plywood | p. 39 | guidance | wall preset "single 3/4 in plywood" vs "framed" |
+| Simple box | keep each side panel within one 4 x 8 ft sheet and the body is essentially a box; use bought doors, windows, vents | p. 29 | guidance | plywood layout: wall panels split at sheet widths (`teardrop.build`, seams) |
+| Profile size | the author's walls are about a foot larger than a 4 x 8 ft sheet each way, so each side is three vertical 4 x 8 ft sheets of 1/2 in birch plywood (kitchen, door, front panel) | pp. 74, 75 | example | `Length` default 106 in; the walls overhang the 8 ft frame (`RearFlush`, front overhang reported); 3 wall panels per side |
+| Wall sections | galley section cut from a sheet 56 in tall by 44 in wide; centre door section 56 in by 48 in; front headboard section 48 in by 14 in | p. 48 | example | seams: a door section one sheet wide centred on the door, the rest in sheet widths; gives 14, 48, 44 in (test) |
+| Drawing the curve | bend a long thin cedar strip end to end, clamp, eyeball, trace; carry the curve from one panel to the next; fair with a block plane | pp. 75-79 | description | `ProfilePoints` through a Catmull-Rom spline (passes through every point, like the batten), or `ProfileSketch` |
+| Wall build-up | 1/2 in plywood inner wall + 2 x 2 framing (actually 1-1/2 in) = 2 in; screws 1-5/8 in so they stop short of the inner face | p. 95 | example | `InnerPly` 12.7, `FrameDepth` 38.1, `FrameWidth` 38.1 |
+| Lighter alternative | many teardrops use one 3/4 in plywood wall with aluminium siding, no framing; a little lighter and strong enough with good plywood | p. 39 | guidance | `Wall` = Single plywood, `SinglePly` 19.05; test: a little lighter than framed |
 | Plywood grade | cabinet-grade plywood, not big-box sheathing: stronger, resists warping and rot | p. 26 | guidance | material preset |
-| Roof spars | 2 x 2 rafters from tailgate to hitch, set every 5 in, with extras at plywood seams and around the front window and roof vent | p. 87 | example | `Spar.Spacing` default 127 mm, `Spar.Section` 38 x 38 |
-| Wall posts | upright 2 x 2s aligned with every other rafter and at each panel seam; blocking so no span exceeds 8 in; blocking for hinges, lights, hardware | pp. 87, 95, 96 | example | wall stud spacing = 2 x spar spacing, max 203 mm |
+| Roof spars | 2 x 2 rafters from tailgate to hitch, set every 5 in, with extras at plywood seams and around the front window and roof vent | p. 87 | example | `SparSpacing` 127, `SparSize` 38.1; spars follow the curve up to the hinge (extras at seams, window and vent not modelled) |
+| Wall posts | upright 2 x 2s aligned with every other rafter and at each panel seam; blocking so no span exceeds 8 in; blocking for hinges, lights, hardware | pp. 87, 95, 96 | example | `PostSpacing` 254 (every other spar), posts at panel seams, door frame; blocking not modelled |
 | Top plate | 1-1/2 x 1/4 in Alaskan yellow cedar bent along the profile edge | pp. 50, 97 | example | edge strip part |
-| Insulation | 1-1/2 in rigid foam (foil face out in warm climates, in for cold) in the framing cavities | pp. 50, 115 | example | insulation layer, 38 mm, mass from density |
+| Insulation | 1-1/2 in rigid foam (foil face out in warm climates, in for cold) in the framing cavities | pp. 50, 115 | example | `Insulation` (XPS between posts, frame depth thick) |
 | Insulation debate | a closed teardrop must keep a vent open for air, so insulation gains little; a maker calls insulated walls a mistake that adds weight | pp. 27, 115 | guidance | insulation optional |
-| Interior lining | resawn redwood and cedar strips 3/16 in thick, lengthwise; cheaper: fibreboard or thin finished plywood that bends to the curve | pp. 50, 99, 100 | example | lining layer, 4.8 mm |
-| Exterior siding | two-tone: 3/16 in redwood boards (5 in wide, up to 110 in long) on top; 0.032 in aluminium over 1/4 in exterior plywood on the bottom | pp. 49, 145, 148 | example | skin layers: wood 4.8; or aluminium 0.8 over ply 6.4 |
-| Common skin | sheet aluminium over plywood sheathing is the most common exterior | p. 143 | guidance | default skin preset |
-| Skin alternatives | painted aluminium coil in widths up to 60 in; anodised aluminium; Filon fibreglass; aluminium composite panels (lighter than plywood of the same size, as one builder reports) | pp. 150, 151 | description | material presets |
+| Interior lining | resawn redwood and cedar strips 3/16 in thick, lengthwise; cheaper: fibreboard or thin finished plywood that bends to the curve | pp. 50, 99, 100 | example | `Lining` 4.76 under the spars (ceiling); wall lining not modelled |
+| Exterior siding | two-tone: 3/16 in redwood boards (5 in wide, up to 110 in long) on top; 0.032 in aluminium over 1/4 in exterior plywood on the bottom | pp. 49, 145, 148 | example | `Skin` = Aluminium over plywood: `Aluminium` 0.81, `Sheathing` 6.35 (two-tone siding not modelled) |
+| Common skin | sheet aluminium over plywood sheathing is the most common exterior | p. 143 | guidance | default `Skin` |
+| Skin alternatives | painted aluminium coil in widths up to 60 in; anodised aluminium; Filon fibreglass; aluminium composite panels (lighter than plywood of the same size, as one builder reports) | pp. 150, 151 | description | `Skin` options: Aluminium, Aluminium composite panel, Plywood |
 | Roof material | a wood roof is a poor choice in hot desert climates | p. 39 | guidance | not modelled |
 | Roof vent | 12 V fan in a standard 14 in opening; rafters short and reinforced around it | pp. 50, 92 | example | roof opening part 356 x 356 mm with framing |
 | Air | a sealed teardrop can run out of air in a few hours; sleep with a vent or window open | pp. 41, 216 | rule | not modelled (safety note in the report) |
@@ -85,10 +86,10 @@ number is:
 
 | What | Book | Page | Kind | Model |
 |---|---|---|---|---|
-| Platform | 3/4 in exterior plywood covering the steel frame edge to edge (two 4 x 8 sheets) | pp. 50, 64, 66 | example | floor layer 19 mm, footprint = chassis |
+| Platform | 3/4 in exterior plywood covering the steel frame edge to edge (two 4 x 8 sheets) | pp. 50, 64, 66 | example | `Floor` 19.05 over the chassis box |
 | Underside | the author missed sealing the platform underside: epoxy it or lay aluminium first | p. 64 | guidance | optional underside layer |
 | Body to frame | 2 x 4s on the platform 8 in apart; every other one sits over the frame and is lag-bolted through steel and plywood (2-1/2 x 5/16 in lag bolts, 20 of them) | pp. 50, 66, 70 | example | body-to-chassis fixings (load securing check), count from spacing |
-| Bed box | 2 x 4 frame with end boards 4 in x 61 in and side boards 4 in x 81 in on the platform; kept low for headroom | pp. 63, 66 | example | bed box preset 2072 x 1549 x 102 mm |
+| Bed box | 2 x 4 frame with end boards 4 in x 61 in and side boards 4 in x 81 in on the platform; kept low for headroom | pp. 63, 66 | example | `BedLength` 2057, `BedFrame` 88.9, deck 19.05; width = inside the walls (the book's 61 in is wider than its walls' inside) |
 | Bed frame plan | 80 in by 58-1/4 in, with storage bays 28 in and 38 in long, 25 and 27 in wide | p. 46 | example | bed deck dimensions |
 | Mattress | rolled queen mattress | pp. 50, 55 | example | mattress item (queen) |
 | Under-bed storage | hinged hatches on piano hinges with flat folding handles; foam mat liner instead of insulation | pp. 113, 114 | example | not modelled |
@@ -97,24 +98,24 @@ number is:
 
 | What | Book | Page | Kind | Model |
 |---|---|---|---|---|
-| Bought doors | a stock teardrop side door (foam core, window, vent, locks) drops into a cut opening; the safer choice for keeping water out | pp. 40, 51, 118 | guidance | door preset "bought, face-mounted" |
-| Door opening | 27-1/2 in wide by 42 in tall (author's own doors) | p. 48 | example | door preset 699 x 1067 mm |
-| Material round opening | leave at least 7 in of wall around a door opening | p. 84 | guidance | check: door edge to profile edge at least 178 mm |
-| Door clearance | about 1/4 in gap when trimming the door, about 1/8 in once framed, for weather strip | p. 122 | example | door gap 3 mm |
+| Bought doors | a stock teardrop side door (foam core, window, vent, locks) drops into a cut opening; the safer choice for keeping water out | pp. 40, 51, 118 | guidance | door leaf drawn in the wall's build-up; a bought door: replace its mass |
+| Door opening | 27-1/2 in wide by 42 in tall (author's own doors) | p. 48 | example | `DoorWidth` 698.5, `DoorHeight` 1066.8, `DoorX` 616 (centred in the door section) |
+| Material round opening | leave at least 7 in of wall around a door opening | p. 84 | guidance | check `door margin`: opening to the curved profile at least 178 mm |
+| Door clearance | about 1/4 in gap when trimming the door, about 1/8 in once framed, for weather strip | p. 122 | example | `DoorGap` 3 |
 | Portholes | two 12 in round aluminium-framed windows | pp. 50, 160 | example | window part, 305 mm |
 | Front hatch | curved ribs of 3/4 in plywood following the profile; sits 1/4 in proud and overhangs 1/4 in at the bottom as a drip edge; Hurricane Hinge | pp. 126, 127 | example | front hatch (B10 variant) parameters |
-| Galley hatch frame | curved ribs from 3/4 in plywood, 2-1/2 in deep, joined by 2 x 3/4 in mahogany crossbeams with half-laps; an extra rib each side; redwood panels outside | pp. 50, 171, 172 | example | `Hatch.RibDepth` 64, `Hatch.RibThickness` 19, crossbeams 51 x 19 |
+| Galley hatch frame | curved ribs from 3/4 in plywood, 2-1/2 in deep, joined by 2 x 3/4 in mahogany crossbeams with half-laps; an extra rib each side; redwood panels outside | pp. 50, 171, 172 | example | `RibDepth` 63.5, `RibThickness` 19.05, `RibCount` 4; crossbeams not modelled |
 | Hatch seal sketch | 2 in wide curved plywood ribs and cross ribs, 1/2 in interior plywood wall edged with 1/8 in maple veneer, upper and lower stops, wall seal | p. 170 | example | hatch-to-wall seal clearance (sketch says 2 in where the text says 2-1/2 in) |
-| Hatch clearance | set galley cabinets at least 3 in below the wall edge so the closed hatch clears them; the author set his 2 in too high and had to notch | pp. 80, 171 | rule | check: cabinet top at least 76 mm inside the profile under the hatch |
+| Hatch clearance | set galley cabinets at least 3 in below the wall edge so the closed hatch clears them; the author set his 2 in too high and had to notch | pp. 80, 171 | rule | check `hatch clearance`: counter and upper shelf corners at least 76 mm inside the wall edge |
 | Hinge | Hurricane Hinge (aluminium extrusion, no moving parts); piano hinges are harder to keep dry | pp. 42, 188 | guidance | hinge type option |
 | Gas struts | pair of struts about 20 in extended, about 60 lb rating | p. 42 | guidance | strut preset |
-| Gas strut fit | fully extended (just under 20 in) when open, no shorter than 12 in between mounts when closed; a 60 lb pair suited his hatch; 120 lb each would hold 240 lb and be too stiff to close; mount piston end up | pp. 190, 191 | example | hatch open state: strut length check 305 to 508 mm |
+| Gas strut fit | fully extended (just under 20 in) when open, no shorter than 12 in between mounts when closed; a 60 lb pair suited his hatch; 120 lb each would hold 240 lb and be too stiff to close; mount piston end up | pp. 190, 191 | example | check `gas struts`: mounts 305 mm or more apart closed, 508 mm or less open; `StrutBodyX/Z`, `StrutHatchX/Z`, `OpenAngle` |
 
 ## Galley, 12 V system, finish
 
 | What | Book | Page | Kind | Model |
 |---|---|---|---|---|
-| Galley layout | pantry and base cabinets divided into thirds; cabinets glued and screwed to the walls are the main lateral (sway) bracing | pp. 74, 80 | description | galley cabinet part, counted in mass |
+| Galley layout | pantry and base cabinets divided into thirds; cabinets glued and screwed to the walls are the main lateral (sway) bracing | pp. 74, 80 | description | galley bottom, counter, two dividers (thirds), upper shelf, bulkhead |
 | Galley contents | collapsible sink basin, removable cooler, propane camp stove, battery cubby | pp. 42, 43, 50 | example | mass items (user-entered) |
 | Cabinet stock | two 3/4 in birch plywood sheets for the cases (three 3/4 in sheets for cabinets and hatch ribs in the list) | pp. 50, 74 | example | sheet count in the plywood layout |
 | Battery | one deep-cycle marine battery in the galley, charged from the car through the 7-pin plug; mass not given | pp. 43, 44, 131 | example | battery mass item; mass from `systems-sources.md` or a data sheet |
@@ -128,7 +129,7 @@ Counts as listed for the author's 5 x 8 ft build; not copied in full.
 
 | What | Book | Page | Kind | Model |
 |---|---|---|---|---|
-| Sheet goods | 3/4 in exterior ply x 2 (platform); 3/4 in finished ply x 1 (bed box) and x 3 (galley, hatch ribs); 1/2 in finished ply x 7 (inner walls, shelves, floor); 1/4 in finished ply x 1; 1/4 in exterior ply x 2 (sheathing); aluminium 10 ft x 30 in x 0.032 in x 3; 1-1/2 in foam x 2 | p. 50 | example | validation of the plywood layout and bill of materials |
+| Sheet goods | 3/4 in exterior ply x 2 (platform); 3/4 in finished ply x 1 (bed box) and x 3 (galley, hatch ribs); 1/2 in finished ply x 7 (inner walls, shelves, floor); 1/4 in finished ply x 1; 1/4 in exterior ply x 2 (sheathing); aluminium 10 ft x 30 in x 0.032 in x 3; 1-1/2 in foam x 2 | p. 50 | example | test: inner wall panels within the seven 1/2 in sheets; DXF sheet layout (`Sheet layout` command) |
 | Lumber | 12 x 6 ft 2 x 4 (frame to platform); 24 x 8 ft redwood 2 x 2 (rafters); 30 x 8 ft pine 2 x 2 (wall and door posts); 13 cedar and 30 redwood boards 110 x 6 x 3/16 in; 8 mahogany 8 ft x 2 x 3/4 in (hatch crossbeams) | p. 50 | example | validation of spar and post counts (about 2 x 2 stock for 5 in spacing) |
 | Hardware | 2 Hurricane Hinges, 2 gas struts 60 lb, 2 piano hinges 48 in, 3 lock sets, 4 ice-box hinges, 2 portholes, 14 in roof fan | p. 50 | example | not modelled |
 | Effort and cost | 200 to 300 hours for a first build; author's materials and tools $6,771.75 | p. 51 | description | not modelled |

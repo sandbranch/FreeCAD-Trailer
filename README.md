@@ -1,23 +1,42 @@
 # Trailer: trailer-borne dwellings for FreeCAD
 
 A FreeCAD workbench for teardrops, caravans, pop-tops,
-off-road campers and tiny houses on wheels. It will model the trailer and
+off-road campers and tiny houses on wheels. It models the trailer and
 the body on it, and check the design as you work: total mass against the
 licence and brake limits, axle position and nose load from the centre of
 gravity, side-to-side balance, and the size limits of your country.
 
-Version 0.1: the trailer core. A chassis (frame of rectangular hollow
-sections, A-frame or single drawbar, one to three axles, wheels, coupling),
-point masses for tanks, batteries and gear, and a check that sums the
-chassis and anything you add (any solid with a FreeCAD material counts),
-finds the centre of gravity laden and unladen, the nose and axle loads, and
-tests the design against the rules of a country: Sweden, Germany, Great
-Britain, New South Wales and California so far. Pick the country when you
-start; add more under AlsoCheck for a trailer that will travel. "Place axle
-for nose load" moves the axle to give the nose load you ask for. Body
-generators (teardrop first) come next.
+Version 0.2: the trailer core and the teardrop body.
 
-![Chassis with point masses](docs/images/trailer_chassis.png)
+**Trailer core.** A chassis (frame of rectangular hollow sections, A-frame or
+single drawbar, one to three axles, wheels, coupling), point masses for
+tanks, batteries and gear, and a check that sums the chassis and anything
+you add (any solid with a FreeCAD material counts), finds the centre of
+gravity laden and unladen, the nose and axle loads, and tests the design
+against the rules of a country: Sweden, Germany, Great Britain, New South
+Wales and California so far. Pick the country when you start; add more
+under AlsoCheck for a trailer that will travel. "Place axle for nose load"
+moves the axle to give the nose load you ask for.
+
+**Teardrop body.** One object on the chassis, built from a side profile: a
+smooth curve through points you can move (or a sketch you draw). From it
+come the roof skin and sheathing, framed side walls (inner plywood, an edge
+frame along the curve, posts, foam between them, sheathing and aluminium
+outside), spars every 5 in following the roof, a ceiling lining, doors, the
+platform, a bed box, the galley bulkhead and cabinet, and the galley hatch
+with its ribs and gas struts. "Open or close the hatch" switches between
+travel and camp; the checks always use travel. The body checks itself
+against The Handmade Teardrop Trailer's rules (galley cabinets 3 in inside
+the hatch, 7 in of wall round a door, gas strut lengths) and the wheels,
+and "Sheet layout" nests every plywood part on 4 x 8 ft or metric sheets
+and saves the cutting plan as DXF. The defaults are the book's 5 x 8 ft
+trailer: the wall panels come out as its 14, 48 and 44 in sections.
+
+![Teardrop on its chassis](docs/images/teardrop.png)
+![Framing seen through the left side](docs/images/teardrop_framing.png)
+![Camp state: hatch open on its struts](docs/images/teardrop_camp.png)
+
+![Sheet layout](docs/images/teardrop_sheets.png)
 
 Coordinates: x rearward from the coupling at the origin, y to the right,
 z up from the road; millimetres and kilograms.
@@ -33,7 +52,7 @@ The research it builds on is in [docs/](docs/sources.md):
 - [Construction types](docs/construction-types.md): how trailer bodies are
   built, what moves on them, and how that maps to the workbench.
 
-The rule checks will be design aids that cite their source, not a
+The rule checks are design aids that cite their source, not a
 certification. Approval of a trailer stays with each country's inspection.
 
 Licence: LGPL-2.1-or-later.

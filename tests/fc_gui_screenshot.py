@@ -41,6 +41,14 @@ try:
     ck.Parts = pms
     doc.recompute()
     log("status", ck.Status)
+
+    from freecad.trailer import teardrop_feature as TF
+    doc2 = App.newDocument("TeardropGui")
+    grp2, ch2, ck2 = F.make_trailer(doc2, profile="SE")
+    body = TF.make_teardrop(ch2, doc2)
+    ck2.Parts = [body]
+    doc2.recompute()
+    log("teardrop", ck2.Status, f"{body.BodyMass:.1f} kg")
 except Exception:
     log(traceback.format_exc())
 
@@ -67,9 +75,25 @@ def shoot():
             view.saveImage(os.path.join(OUT, name), 1600, 1000, "White")
             log("saved", name)
 
+        Gui.setActiveDocument(doc.Name)
+        view = Gui.ActiveDocument.ActiveView
+        view.setCameraType("Perspective")
         c = (x0 + L / 2 - 400, 0, 400)
         look("trailer_chassis.png", c, (c[0] - 3500, -4200, 3200))
         look("trailer_chassis_side.png", c, (c[0], -6500, 900))
+
+        Gui.setActiveDocument(doc2.Name)
+        view = Gui.ActiveDocument.ActiveView
+        view.setCameraType("Perspective")
+        c2 = (x0 + L / 2 - 200, 0, 1000)
+        look("teardrop.png", c2, (c2[0] - 4200, -5200, 3300))
+        body.XRay = True
+        doc2.recompute()
+        look("teardrop_framing.png", c2, (c2[0] - 1500, -6200, 2200))
+        body.XRay = False
+        body.State = "Camp"
+        doc2.recompute()
+        look("teardrop_camp.png", c2, (c2[0] + 5200, -4200, 2600))
         log("TRAILER_GUI_OK")
     except Exception:
         log(traceback.format_exc())

@@ -291,16 +291,37 @@ def mass_items_of(obj):
 
 def extent_of(objs):
     bb = None
+    own = []
     for o in objs:
         if is_type(o, TYPE_POINT):
+            continue
+        prox = getattr(o, "Proxy", None)
+        if prox is not None and hasattr(prox, "extent"):
+            # Bodies with moving parts give their travel-state extent.
+            e = prox.extent(o)
+            if e is not None:
+                own.append(e)
             continue
         s = getattr(o, "Shape", None)
         if s is None or s.isNull():
             continue
         bb = s.BoundBox if bb is None else bb.united(s.BoundBox)
-    if bb is None:
+    if bb is not None:
+        own.append(report.Extent(bb.XMin, bb.XMax, max(abs(bb.YMin), abs(bb.YMax)), bb.ZMax))
+    if not own:
         return None
-    return report.Extent(bb.XMin, bb.XMax, max(abs(bb.YMin), abs(bb.YMax)), bb.ZMax)
+    return report.Extent(min(e.xmin for e in own), max(e.xmax for e in own),
+                         max(e.half_width for e in own), max(e.zmax for e in own))
+
+
+def body_findings(objs):
+    """(label, findings) of linked parts that check themselves (bodies)."""
+    out = []
+    for o in objs:
+        prox = getattr(o, "Proxy", None)
+        if prox is not None and hasattr(prox, "findings"):
+            out.append((o.Label, prox.findings(o)))
+    return out
 
 
 # --------------------------------------------------------------------------
@@ -388,6 +409,10 @@ class TrailerCheck:
         fails = sum(1 for f in a.findings if f.level == rules.FAIL)
         warns = sum(1 for f in a.findings if f.level == rules.WARN)
         text = report.text(a, prof, tow)
+        for label, found in body_findings(obj.Parts):
+            fails += sum(f.level == rules.FAIL for f in found)
+            warns += sum(f.level == rules.WARN for f in found)
+            text += f"\n\nBody checks, {label}:\n" + "\n".join(report.finding_lines(found))
         all_profiles = rules.profiles()
         for pid in obj.AlsoCheck:
             other = all_profiles.get(pid.strip())
