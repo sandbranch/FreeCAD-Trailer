@@ -57,6 +57,12 @@ Read so far:
 | Dan Louche, *Tiny House Design and Construction Guide* | 8.5 x 13.5 ft envelope, 5000-5200 lb axles, trailer choice, subfloor on the deck, framing, tie-down; no masses | [tiny-house-guide-sources.md](tiny-house-guide-sources.md) |
 | Larry Brian Woodroof, *Tiny House Systems Demystified* (EPUB) | Water heater, toilets, propane, fridge clearances, roof AC limits; no electrical chapter, few masses | [systems-sources.md](systems-sources.md) |
 
+Codes for the inside of a tiny house (loft stairs, ladders, guards) and
+wood stove clearances, read in public copies:
+[interior-sources.md](interior-sources.md). A private collection of pictures of
+tiny houses, read for design patterns only (never committed):
+[inspiration.md](inspiration.md).
+
 Not yet read, likely useful: *Tiny House Basics*,
 *Dwelling Portably* (Bert Davis), *Micro Living* (Deek Diedricksen),
 *Microshelters*, *Building Small*, *The Big Book of Small House Designs*.

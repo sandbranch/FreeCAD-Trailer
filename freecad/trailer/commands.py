@@ -356,16 +356,20 @@ class BillCommand:
     def GetResources(self):
         return {"Pixmap": ICON, "MenuText": "Bill of materials",
                 "ToolTip": "Timber lengths by section, sheet areas and masses by component of the "
-                "selected house parts (or all of them)"}
+                "selected house and interior parts (or all of them)"}
 
     def IsActive(self):
         return App.ActiveDocument is not None
 
     def Activated(self):
         from . import house_feature as HF
-        sel = [o for o in Gui.Selection.getSelection() if features.is_type(o, HF.TYPE_PART)]
+        from . import interior_feature as IF
+
+        def ok(o):
+            return features.is_type(o, HF.TYPE_PART) or features.is_type(o, IF.TYPE_FITTING)
+        sel = [o for o in Gui.Selection.getSelection() if ok(o)]
         if not sel:
-            sel = [o for o in App.ActiveDocument.Objects if features.is_type(o, HF.TYPE_PART)]
+            sel = [o for o in App.ActiveDocument.Objects if ok(o)]
         _show("Bill of materials", HF.bill(sel))
 
 
@@ -419,6 +423,46 @@ class EquipmentCommand:
         Gui.Selection.addSelection(eq)
 
 
+class FittingCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "Interior part",
+                "ToolTip": "Storage stairs, a loft ladder, a counter run or a storage box (bench, bed "
+                "platform). Stairs and ladders are checked against the IRC tiny house appendix; the stairs' "
+                "headroom is a clearance zone. Place it with its Placement"}
+
+    def IsActive(self):
+        return _check() is not None
+
+    def Activated(self):
+        from PySide import QtGui
+        from . import interior as I
+        from . import interior_feature as IF
+        kind, ok = QtGui.QInputDialog.getItem(Gui.getMainWindow(), "Interior part", "Kind:", I.KINDS, 0, False)
+        if not ok:
+            return
+        ck = _check()
+        ch = ck.Chassis
+        doc = ck.Document
+        doc.openTransaction("Interior part")
+        pos = (ch.DrawbarLength.Value + ch.BoxLength.Value / 2, 0.0, ch.FrameTop.Value + 150.0)
+        house = _house()
+        values = {}
+        if house is not None and kind in (I.STAIRS, I.LADDER):
+            from . import house_feature as HF
+            lay = HF.house_layout(house)
+            loft = lay.parts.get("Loft")
+            if loft is not None:
+                values["Height"] = loft.params.top - lay.finish_top
+        fit = IF.make_fitting(doc, kind, pos, **values)
+        ck.Parts = list(ck.Parts) + [fit]
+        _group_with(ck, [fit])
+        doc.recompute()
+        doc.commitTransaction()
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(fit)
+
+
+Gui.addCommand("Trailer_Fitting", FittingCommand())
 Gui.addCommand("Trailer_Equipment", EquipmentCommand())
 Gui.addCommand("Trailer_TinyHouse", TinyHouseCommand())
 Gui.addCommand("Trailer_Wall", WallCommand())

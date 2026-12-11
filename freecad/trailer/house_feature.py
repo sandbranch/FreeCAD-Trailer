@@ -68,9 +68,16 @@ HOUSE_PROPS = [
     ("LoftLength", "loft_length", "Length", "Loft", "Along the house; 0 = no loft"),
     ("LoftAtFront", "loft_at_front", "Bool", "Loft", "Loft at the front end, else at the rear"),
     ("RoomUnderLoft", "room_under", "Length", "Loft", "Finished floor to the loft joists"),
+    ("LoftGuard", "loft_guard", "Distance", "Loft",
+     "Guard rail height on the loft's open side; negative = the least the IRC tiny house appendix asks; 0 = none"),
+    ("LoftAccess", "loft_access", "Length", "Loft", "Gap in the guard for the stairs or ladder; 0 = none"),
 ]
 HOUSE_ENUMS = [
-    ("RoofType", "roof", H.ROOFS, "Roof", "Gable: two slopes. Shed: one slope across, high side right"),
+    ("RoofType", "roof", H.ROOFS, "Roof",
+     "Gable: two slopes. Shed: one slope across, high side right. Gambrel: two slopes each side. "
+     "Arched: a circle through the eaves"),
+    ("LoftAccessSide", "loft_access_side", ["auto", "left", "right", "middle"], "Loft",
+     "Where the guard's gap is; auto: a shed roof's high side, else left"),
     ("CladdingMaterial", "cladding_material", ["cedar", "larch", "spruce", "pine"], "Materials", "Siding"),
     ("LiningMaterial", "lining_material", ["pine", "spruce", "spruce_plywood", "birch_plywood"], "Materials",
      "Wall and ceiling lining"),
@@ -90,7 +97,9 @@ COLOURS = {
     "insulation": (0.95, 0.75, 0.8), "sheathing": (0.86, 0.74, 0.55), "floor": (0.86, 0.74, 0.55),
     "roof": (0.86, 0.74, 0.55), "cladding": (0.55, 0.36, 0.24), "lining": (0.93, 0.85, 0.68),
     "roofing": (0.35, 0.38, 0.42), "floor finish": (0.7, 0.5, 0.3), "windows": (0.55, 0.75, 0.9), "doors": (0.35, 0.22, 0.14),
-    "wheel wells": (0.75, 0.65, 0.5), "loft": (0.8, 0.62, 0.4),
+    "wheel wells": (0.75, 0.65, 0.5), "loft": (0.8, 0.62, 0.4), "loft guard": (0.45, 0.3, 0.18),
+    "stairs": (0.82, 0.68, 0.48), "ladder": (0.45, 0.3, 0.18), "kitchen": (0.9, 0.88, 0.82),
+    "furniture": (0.78, 0.7, 0.55),
 }
 SEE_THROUGH = ("cladding", "sheathing", "lining", "roofing", "roof", "insulation")
 
@@ -184,6 +193,11 @@ class TinyHouse:
                 obj.addProperty("App::PropertyEnumeration", prop, group, doc)
                 setattr(obj, prop, vals)
                 setattr(obj, prop, getattr(d, field) or "none")
+            elif list(obj.getEnumerationsOfProperty(prop)) != list(vals):
+                cur = getattr(obj, prop)
+                setattr(obj, prop, vals)
+                if cur in vals:
+                    setattr(obj, prop, cur)
         F._add(obj, "App::PropertyString", "StackUp", "Result", "Height stack-up", readonly=True)
         F._add(obj, "App::PropertyString", "Findings", "Result", "House checks", readonly=True)
 

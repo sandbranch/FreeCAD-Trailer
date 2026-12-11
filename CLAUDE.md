@@ -322,9 +322,56 @@ and houses and the examples page. Lessons from the examples: in a
 them); a 24 ft house with a front loft pushed the door over the wells and
 then into a window, both now caught by checks.
 
-**Next:** step 4 (lifting roof, B1), interior parts (cabinets, interior
-walls, stairs and ladder), deck boards, then a box caravan from the same
-parts (stud or sandwich walls on a narrower chassis).
+### Roof shapes and interior parts (2026-12-11)
+
+David pointed at a collection of tiny house pictures from the web
+(236 photos, never committed): patterns and their status are in
+`docs/inspiration.md`. Built from it:
+
+- **Roof profile.** RoofParams.profile() is the rafters' underside as a
+  polyline across the house; bottom(), slope_at(), at(y, off) (a line
+  square off it), top() and the bands of rafters, foam, sheathing,
+  roofing and ceiling all come from it (mitred offset, then cut plumb at
+  the ends: a short steep eave segment otherwise crossed itself). Kinds:
+  Gable, Shed (unchanged masses), Gambrel (knee 0.45 of the half width in
+  from the wall at 0.7 of the rise, estimates), Arched (circle through the
+  eaves and crown, 8 segments a side, rise capped at 0.6 of the half width
+  so the eaves stay no steeper than 2 in 1). End wall tops follow the
+  profile's vertices. Gambrel and arched rafters are one rib across.
+- **Loft guard** (in the loft part): posts and a top rail on the open
+  side, stopped where the ceiling comes lower than the rail, a gap for the
+  access (24 in, left by default). Height defaults to the least the IRC
+  appendix asks (36 in or half the clear height); warns when lower.
+- **Interior parts** (`interior.py`, `interior_feature.py` Fitting object,
+  command "Interior part"): storage stairs (plywood boxes, landing platform
+  option, 6'2" headroom as a keep-out zone over the nosing line), ladder,
+  counter (carcass bays, worktop with sink hole, appliance gap), box.
+  Placed by Placement, in the check, the interference check and the bill.
+- **Stove clearance:** catalogue wood stoves carry a keep-out zone (36 in
+  unlisted, the label's figure as Clearance, cut 66 % by Shielded).
+- Rules from public copies of the IRC tiny house appendix (NJ 2018, CA
+  Appendix BB, WA R327; the ICC reader refuses automated reading) and the
+  Maine Fire Marshal's NFPA 211 tables: `docs/interior-sources.md`. They
+  warn, not fail, and say "code (US, where adopted)".
+
+**What the checks taught (2026-12-11):** under a 13'6" limit the stairs'
+6'2" headroom zone runs into the ceiling even with a landing platform,
+which is why so many US tiny houses use ladders; storage stairs along a
+side wall in a 20 ft house land on the wheel well.
+
+**Verification (2026-12-11):** 69 pytest tests (new: roof profiles, bands
+never cross themselves, gambrel and arched houses without overlaps, loft
+guard height and gap, stairs divide the rise, landing, stair and ladder
+checks, counter and box pieces apart and their masses, stove zone).
+FreeCAD headless: arched house solids valid and equal to their pieces,
+no overlaps, ladder, counter, bench and shielded stove clear; the
+unshielded stove's zone finds the walls; stairs found on the wheel well
+and their headroom zone in the ceiling; bill with interior parts.
+
+**Next:** step 4 (lifting roof, B1), A-frame and dormers, rooftop deck and
+fold-down porch (travel and camp states), ship's ladder, ceiling height
+and loft area checks (AQ103, AQ104.1), deck boards, then a box caravan from
+the same parts (stud or sandwich walls on a narrower chassis).
 
 ## Conventions
 

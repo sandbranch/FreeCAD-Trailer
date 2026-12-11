@@ -16,8 +16,8 @@ from dataclasses import dataclass
 
 from . import geom2d as G
 from .massmodel import PAYLOAD, UNLADEN, MassItem
-from .pieces import PartModel, Piece, Pose
-from .rules import INFO, Finding
+from .pieces import Keepout, PartModel, Piece, Pose
+from .rules import INFO, WARN, Finding
 
 SOURCES = "docs/catalogue-sources.md"
 
@@ -196,9 +196,33 @@ def item(key):
     return BY_KEY[key]
 
 
-def model(it, fill=1.0, name=None):
+#: Solid fuel stoves: clearances to combustibles. Unlisted radiant stoves
+#: need 36 in to walls, ceiling and in front; listed stoves follow their
+#: label. A shield (24 gauge sheet metal on a ventilated air space) cuts the
+#: clearance by up to 66 %, so 36 in becomes 12 in. Maine State Fire
+#: Marshal, Recommended Standards for the Installation of Wood Burning
+#: Stoves, Tables 1 and 2 (NFPA 211, 1996). See docs/interior-sources.md.
+STOVE_SOURCE = ("Maine State Fire Marshal, Recommended Standards for the Installation of Wood Burning "
+                "Stoves (NFPA 211, 1996), Tables 1 and 2: "
+                "https://www1.maine.gov/DACF/mfs/projects/woodheatmaine/downloads/woodstove_installation.pdf")
+STOVE_UNLISTED = 36 * 25.4
+STOVE_SHIELD_CUT = 0.66
+
+
+def is_stove(it):
+    return it.key.startswith("stove_wood")
+
+
+def stove_clearance(clearance=None, shielded=False):
+    c = STOVE_UNLISTED if clearance is None or clearance <= 0 else clearance
+    return c * (1 - STOVE_SHIELD_CUT) if shielded else c
+
+
+def model(it, fill=1.0, name=None, clearance=None, shielded=False):
     """PartModel of an item standing on its base, centred on x and y at the
-    origin: one piece with the empty mass (the interference check sees it)."""
+    origin: one piece with the empty mass (the interference check sees it).
+    A wood stove adds its clearance zone (clearance in mm: the label's
+    figure, or None for the unlisted 36 in)."""
     L, W, H = it.size
     m = PartModel(name or it.label)
     if it.cylinder:
@@ -210,6 +234,16 @@ def model(it, fill=1.0, name=None):
     if it.status != "checked":
         m.findings.append(Finding(INFO, f"{name or it.label}: mass is a {it.status} figure "
                                   f"({it.mass:g} kg), see {SOURCES}.", "catalogue", it.source, it.status))
+    if is_stove(it):
+        c = stove_clearance(clearance, shielded)
+        lab = "label" if clearance and clearance > 0 else "unlisted stove"
+        zone = Piece(f"{name or it.label} clearance", "keep-out", "",
+                     G.rect(-L / 2 - c, -W / 2 - c, L / 2 + c, W / 2 + c), 0.0, H + c, plane="xy")
+        m.keepouts.append(Keepout(f"{name or it.label} clearance", zone, "stove clearance", STOVE_SOURCE, WARN))
+        m.findings.append(Finding(INFO, f"{name or it.label}: {c:.0f} mm clear to combustibles all round and "
+                                  f"above ({lab}{', shielded' if shielded else ''}); the floor under it needs "
+                                  f"protection reaching 18 in (457 mm) past it unless listed for a "
+                                  f"combustible floor.", "stove clearance", STOVE_SOURCE, "checked"))
     return m
 
 

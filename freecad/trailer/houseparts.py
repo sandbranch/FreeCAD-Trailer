@@ -27,7 +27,15 @@ MORRISON = "Idiot's Guides: Tiny House (Morrison, 2017)"
 
 GABLE = "Gable"
 SHED = "Shed"
-ROOFS = [GABLE, SHED]
+GAMBREL = "Gambrel"
+ARCHED = "Arched"
+ROOFS = [GABLE, SHED, GAMBREL, ARCHED]
+#: Arched roof: rise at most this share of the half width, so the eaves
+#: are no steeper than 2 in 1 (the circle's slope at the wall is
+#: hw / (r - rise); 2 at rise = 0.618 hw).
+ARCH_MAX = 0.6
+#: Roofs symmetric about the centre line (peak at y = 0).
+SYMMETRIC = (GABLE, GAMBREL, ARCHED)
 
 
 def plan_outline(x0, x1, half, notches=()):
@@ -246,27 +254,78 @@ class RoofParams:
     timber: str = "spruce"
     name: str = "Roof"
 
+    knee: float = 0.45  # gambrel: the knee this fraction of the half width in from the wall (estimate)
+    knee_rise: float = 0.7  # gambrel: share of the rise reached at the knee (estimate)
+    segments: int = 8  # arched: straight rafter segments per side between the wall and the crown
+
     @property
     def slope(self):
-        run = self.width / 2 if self.kind == GABLE else self.width
-        return self.rise / run if run > 0 else 0.0
+        """Gable and shed: the one slope. Other roofs: the slope at the eaves."""
+        if self.kind in (GABLE, SHED):
+            run = self.width / 2 if self.kind == GABLE else self.width
+            return self.rise / run if run > 0 else 0.0
+        return self.slope_at(self.width / 2 + 1.0)
+
+    def profile(self):
+        """The rafters' underside across the house: [(y, z)] from the left
+        eave end to the right one (local, z from the deck)."""
+        hw, ye = self.width / 2, self.width / 2 + self.overhang
+        z0 = self.floor_top + self.eave
+        if self.kind == SHED:
+            t = self.rise / self.width if self.width > 0 else 0.0
+            return [(-ye, z0 + (hw - ye) * t), (ye, z0 + (ye + hw) * t)]
+        if self.kind == GABLE:
+            t = self.rise / hw if hw > 0 else 0.0
+            half = [(0.0, z0 + self.rise), (ye, z0 - (ye - hw) * t)]
+        elif self.kind == GAMBREL:
+            ak = hw * (1 - self.knee)
+            zk = z0 + self.rise * self.knee_rise
+            t = (zk - z0) / (hw - ak) if hw > ak else 0.0
+            half = [(0.0, z0 + self.rise), (ak, zk), (ye, z0 - (ye - hw) * t)]
+        else:  # ARCHED: a circle through both eaves and the crown
+            rise = min(self.rise, ARCH_MAX * hw)
+            r = (hw * hw + rise * rise) / (2 * rise)
+            zc = z0 + rise - r
+            a_hw = math.asin(min(1.0, hw / r))
+            n = max(2, int(self.segments))
+            half = [(r * math.sin(a_hw * i / n), zc + r * math.cos(a_hw * i / n)) for i in range(n + 1)]
+            if self.overhang > 0:
+                a_e = math.asin(min(1.0, ye / r))
+                half.append((r * math.sin(a_e), zc + r * math.cos(a_e)))
+        return [(-y, z) for y, z in reversed(half[1:])] + half
+
+    def points(self, ya, yb):
+        """Profile vertices from ya to yb, ends included."""
+        pts = self.profile()
+        out = [(ya, self.bottom(ya))]
+        out += [(y, z) for y, z in pts if ya + 1e-6 < y < yb - 1e-6]
+        out.append((yb, self.bottom(yb)))
+        return out
 
     def bottom(self, y):
         """z of the rafters' underside at y (local, from the deck)."""
-        hw = self.width / 2
-        t = self.slope
-        if self.kind == GABLE:
-            return self.floor_top + self.eave + (hw - abs(y)) * t
-        return self.floor_top + self.eave + (y + hw) * t
+        return _z_on(self.profile(), y)
+
+    def slope_at(self, y):
+        """Steepness (rise per run, unsigned) of the profile at y."""
+        pts = self.profile()
+        for (ya, za), (yb, zb) in zip(pts, pts[1:]):
+            if y <= yb or (yb, zb) == pts[-1]:
+                return abs(zb - za) / (yb - ya) if yb > ya else 0.0
+        return 0.0
 
     @property
     def plumb(self):
         return self.depth * math.sqrt(1 + self.slope ** 2)
 
+    def at(self, y, off):
+        """z at y of the line `off` mm square off the rafters' underside
+        (positive up through the roof, negative down into the room)."""
+        return _z_on(_offset_profile(self.profile(), off), y)
+
     def top(self, y):
         """z of the roof's top surface at y."""
-        k = math.sqrt(1 + self.slope ** 2)
-        return self.bottom(y) + (self.depth + self.sheathing + self.roofing) * k
+        return self.at(y, self.depth + self.sheathing + self.roofing)
 
     def high_wall(self, stud_depth):
         """Shed roof: height of the high wall (the side at +y) so its top
@@ -274,12 +333,50 @@ class RoofParams:
         return self.eave + (self.width - stud_depth) * self.slope
 
 
+def _z_on(pts, y):
+    """Linear interpolation on a polyline [(y, z)] sorted by y; extended
+    straight past its ends."""
+    if y <= pts[0][0]:
+        (ya, za), (yb, zb) = pts[0], pts[1]
+    elif y >= pts[-1][0]:
+        (ya, za), (yb, zb) = pts[-2], pts[-1]
+    else:
+        for (ya, za), (yb, zb) in zip(pts, pts[1:]):
+            if y <= yb:
+                break
+    return za + (zb - za) * (y - ya) / (yb - ya) if yb > ya else za
+
+
+def _offset_profile(pts, off):
+    """The polyline moved `off` mm square to its segments (up for off > 0),
+    corners mitred, then cut plumb (vertical) at the first and last y."""
+    lines = []
+    for (ya, za), (yb, zb) in zip(pts, pts[1:]):
+        t = (zb - za) / (yb - ya) if yb > ya else 0.0
+        k = math.sqrt(1 + t * t)
+        # The line through the moved segment: a point on it and its slope.
+        lines.append((ya - off * t / k, za + off / k, t))
+    full = [lines[0][:2]]
+    for (y0, z0, t0), (y1, z1, t1) in zip(lines, lines[1:]):
+        if abs(t0 - t1) < 1e-12:
+            continue
+        y = (z1 - t1 * y1 - z0 + t0 * y0) / (t0 - t1)
+        full.append((y, z0 + t0 * (y - y0)))
+    (yb, zb), (y0, z0, t0) = pts[-1], lines[-1]
+    t = t0
+    k = math.sqrt(1 + t * t)
+    full.append((yb - off * t / k, zb + off / k))
+    ya, yb = pts[0][0], pts[-1][0]
+    inner = [(y, z) for y, z in full if ya + 1e-6 < y < yb - 1e-6]
+    return [(ya, _z_on(full, ya))] + inner + [(yb, _z_on(full, yb))]
+
+
 def _slope_band(p, ya, yb, off0, off1):
-    """yz polygon between offsets off0 and off1 (perpendicular, mm) above the
-    rafter underside, from ya to yb (ya < yb, one slope)."""
-    k = math.sqrt(1 + p.slope ** 2)
-    return [(ya, p.bottom(ya) + off0 * k), (yb, p.bottom(yb) + off0 * k),
-            (yb, p.bottom(yb) + off1 * k), (ya, p.bottom(ya) + off1 * k)]
+    """yz polygon between offsets off0 and off1 (square to the rafters,
+    mm) above the rafter underside, from ya to yb (ya < yb)."""
+    pts = p.points(ya, yb)
+    lo, hi = _offset_profile(pts, off0), _offset_profile(pts, off1)
+    return G.clean(lo + list(reversed(hi)))
 
 
 def build_roof(p):
@@ -308,8 +405,9 @@ def build_roof(p):
             poly = _slope_band(p, ya, yb, 0.0, p.depth)
             side = "" if not gable else (" left", " right")[j]
             yz(f"Rafter {k + 1}{side}", "roof framing", p.timber, poly, x - s / 2, x + s / 2)
-        m.timber += [Timber((s, p.depth), math.hypot(yb - ya, p.bottom(yb) - p.bottom(ya)), p.timber,
-                            f"{p.name}: rafter") for ya, yb in spans]
+        m.timber += [Timber((s, p.depth), G.length(p.points(ya, yb)), p.timber,
+                            f"{p.name}: {'rafter' if p.kind in (GABLE, SHED) else 'rib (cut or laminated to shape)'}")
+                     for ya, yb in spans]
     x0r, x1r = (-p.rake, L + p.rake)
     if gable:
         # Ridge board between the rafter pairs, as deep as their plumb cut;
@@ -332,9 +430,10 @@ def build_roof(p):
                 yz(f"Roof insulation {k + 1}", "insulation", p.insulation,
                    _slope_band(p, ya, yb, 0.0, p.depth), a, b)
     # Sheathing and roofing over everything, one band per slope.
-    slopes = [(-ye, 0.0), (0.0, ye)] if gable else [(-ye, ye)]
+    sym = p.kind in SYMMETRIC
+    slopes = [(-ye, 0.0), (0.0, ye)] if sym else [(-ye, ye)]
     for j, (ya, yb) in enumerate(slopes):
-        side = "" if not gable else (" left", " right")[j]
+        side = "" if not sym else (" left", " right")[j]
         yz(f"Roof sheathing{side}", "roof", p.sheathing_material,
            _slope_band(p, ya, yb, p.depth, p.depth + p.sheathing), x0r, x1r)
         yz(f"Roofing{side}", "roofing", p.roofing_material,
@@ -346,6 +445,10 @@ def build_roof(p):
             if cb > ca:
                 yz(f"Ceiling{side}", "lining", p.ceiling_material,
                    _slope_band(p, ca, cb, -p.ceiling, 0.0), cx0, cx1)
+    if p.kind == ARCHED and p.rise > ARCH_MAX * p.width / 2 + 1e-6:
+        m.findings.append(Finding(WARN, f"{p.name}: arch rise {p.rise:.0f} mm is more than {ARCH_MAX:.0%} of the "
+                                  f"half width; built with {ARCH_MAX * p.width / 2:.0f} mm so the eaves stay "
+                                  f"no steeper than 2 in 1.", "roof shape"))
     if p.kind == GABLE and p.slope < 0.25:
         m.findings.append(Finding(WARN, f"{p.name}: a gable this flat ({math.degrees(math.atan(p.slope)):.0f} "
                                   f"degrees) sheds snow poorly; the guides use metal on a steeper pitch.",
@@ -354,6 +457,40 @@ def build_roof(p):
 
 
 # ------------------------------------------------------------------ loft
+
+
+def _guard_runs(y0, y1, gap):
+    if not gap:
+        return [(y0, y1)]
+    g0, g1 = max(y0, gap[0]), min(y1, gap[1])
+    out = [(y0, g0), (g1, y1)] if g1 > g0 else [(y0, y1)]
+    return [(a, b) for a, b in out if b - a > 1.0]
+
+
+def _loft_guard(p, m, zd):
+    """Posts and a top rail along the loft's open edge, standing on the
+    deck, with the access gap left open."""
+    ps, (ra, rh) = p.post, p.rail
+    xe = p.x0 if p.open_end == "x0" else p.x1
+    xa, xb = (xe, xe + ps) if p.open_end == "x0" else (xe - ps, xe)
+    zt = zd + p.guard
+    lo, hi = -p.half, p.half
+    if p.ceiling:
+        free = [y for y in (lo + (hi - lo) * k / 400 for k in range(401)) if _z_on(p.ceiling, y) >= zt + 5.0]
+        if not free:
+            return
+        lo, hi = free[0], free[-1]
+    for j, (y0, y1) in enumerate(_guard_runs(lo, hi, p.gap)):
+        n = max(1, math.ceil((y1 - y0 - ps) / p.post_spacing - 1e-9))
+        for k in range(n + 1):
+            yc = y0 + ps / 2 + (y1 - y0 - ps) * k / n
+            m.pieces.append(Piece(f"Loft guard post {j + 1}.{k + 1}", "loft guard", p.timber,
+                                  G.rect(xa, yc - ps / 2, xb, yc + ps / 2), zd, zt - rh, plane="xy"))
+        m.pieces.append(Piece(f"Loft guard rail {j + 1}", "loft guard", p.timber,
+                              G.rect(y0, zt - rh, y1, zt), xa, xa + ra, plane="yz"))
+        m.timber.append(Timber((ra, rh), y1 - y0, p.timber, f"{p.name}: guard rail"))
+        m.timber += [Timber((ps, ps), p.guard - rh, p.timber, f"{p.name}: guard post")] * (n + 1)
+
 
 
 @dataclass
@@ -369,6 +506,13 @@ class LoftParams:
     deck: float = 3 / 4 * IN  # plywood decking (Louche p. 33)
     deck_material: str = "spruce_plywood"
     timber: str = "spruce"
+    open_end: str = "x0"  # the loft's open edge, toward the room: "x0" or "x1"
+    guard: float = 0.0  # guard rail height above the deck; 0 = none
+    gap: tuple = None  # (y0, y1) left open in the guard for the stairs or ladder
+    post: float = 1.5 * IN  # guard posts, square
+    rail: tuple = (1.5 * IN, 2.5 * IN)  # top rail (across, high)
+    post_spacing: float = 1200.0  # estimate
+    ceiling: list = None  # [(y, z)] underside of the ceiling: the guard stops where it comes lower
     name: str = "Loft"
 
     @property
@@ -393,6 +537,8 @@ def build_loft(p):
         m.timber.append(Timber((s, p.depth), 2 * p.half, p.timber, f"{p.name}: joist"))
     m.pieces.append(Piece("Loft deck", "loft", p.deck_material, G.rect(p.x0, ys[0], p.x1, ys[1]),
                           z1, z1 + p.deck, plane="xy"))
+    if p.guard > 0:
+        _loft_guard(p, m, z1 + p.deck)
     if p.room_under < 76 * IN - 1:
         m.findings.append(Finding(INFO, f"{p.name}: {p.room_under:.0f} mm under the loft; Morrison chose "
                                   f"6'4\" (1930 mm), 4 in over a 6 ft person.", "room under loft",

@@ -36,6 +36,10 @@ class Equipment:
                 obj.Item = cur
         F._add(obj, "App::PropertyPercent", "Fill", "Equipment",
                "How full a tank or cylinder is (its contents count as payload)", 100)
+        F._add(obj, "App::PropertyLength", "Clearance", "Stove",
+               "Wood stoves: clearance to combustibles from the label; 0 = unlisted stove, 36 in", 0.0)
+        F._add(obj, "App::PropertyBool", "Shielded", "Stove",
+               "Wood stoves: walls shielded (sheet metal on an air space), clearance cut by 66 %", False)
         for prop, doc in [("Category", "Catalogue category"), ("Product", "What the mass is for"),
                           ("Source", "Where the mass comes from"), ("Status", "checked, search summary, ...")]:
             F._add(obj, "App::PropertyString", prop, "Result", doc, readonly=True)
@@ -49,12 +53,12 @@ class Equipment:
         return K.item(obj.Item)
 
     def model(self, obj):
-        return K.model(self.item(obj), obj.Fill / 100.0, obj.Label)
+        return K.model(self.item(obj), obj.Fill / 100.0, obj.Label, float(obj.Clearance) or None, obj.Shielded)
 
     def execute(self, obj):
         it = self.item(obj)
         m = self.model(obj)
-        shape = Part.makeCompound([piece_solid(pc) for pc in m.pieces])
+        shape = Part.makeCompound([piece_solid(pc) for pc in m.pieces])  # keep-out zones are not shown
         shape.Placement = obj.Placement
         obj.Shape = shape
         obj.Category = it.category

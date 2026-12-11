@@ -297,6 +297,69 @@ try:
     loft6 = [o for o in doc6.Objects if features.is_type(o, HF.TYPE_PART) and o.Role == "Loft"][0]
     check(len(loft6.Shape.Solids) == 0, "house reopened, loft removed by LoftLength 0")
 
+    # ------------------------------------------- arched roof and interior
+    from freecad.trailer import interior as INT
+    from freecad.trailer import interior_feature as IF
+    doc7 = App.newDocument("Interior")
+    _g7, ch7, ck7 = features.make_trailer(doc7, profile="US-CA", **TH.CHASSIS_PRESET)
+    h7, parts7, _ops7 = HF.make_house(ch7, doc7, RoofType="Arched", Rise=731)
+    ck7.Parts = [h7] + parts7
+    doc7.recompute()
+    bad = []
+    for p in parts7:
+        m = p.Proxy.model(p)
+        for k, sol in enumerate(p.Shape.Solids):
+            if not sol.isValid():
+                bad.append(f"{p.Label}/{m.pieces[k].name if m else k}")
+    check(not bad and all(p.Shape.isValid() for p in parts7), f"arched roof house: solids valid {bad[:6]}")
+    for part in parts7:
+        m = part.Proxy.model(part)
+        if m is None:
+            continue
+        vol_err = max(abs(s.Volume - pc.volume) / max(pc.volume, 1.0) for s, pc in zip(part.Shape.Solids, m.pieces))
+        check(vol_err < 1e-6, f"arched: {part.Label} volumes equal the pieces' ({vol_err:.1e})")
+    il = interference.check_lines(ck7)
+    check(il == ["No solids overlap."], f"arched roof house: no overlaps {il[:3]}")
+    loft7 = [p for p in parts7 if p.Role == "Loft"][0]
+    check(any("guard" in c for c in loft7.SolidComponents), "loft guard built")
+    lay7 = HF.house_layout(h7)
+    xf7, deck7 = lay7.origin
+    lp = lay7.parts["Loft"].params
+    fz = deck7 + lay7.finish_top
+    rise = lp.top - lay7.finish_top
+    lad = IF.make_fitting(doc7, "Ladder", Height=rise)
+    run = INT.LadderParams(top=rise).run
+    lad.Placement.Base = App.Vector(xf7 + lp.x0 - run, -lp.half, fz)
+    cnt = IF.make_fitting(doc7, "Counter", (xf7 + 1900, lp.half - 600, fz), Length=800, SinkWidth=400)
+    bench = IF.make_fitting(doc7, "Box", (xf7 + 2200, -lp.half + 500, fz), yaw=180, Length=1100)
+    stove = EF.make_equipment(doc7, "stove_wood_tiny_3kw", (xf7 + 520, -650, fz))
+    ck7.Parts = list(ck7.Parts) + [lad, cnt, bench, stove]
+    doc7.recompute()
+    for f in (lad, cnt, bench):
+        m = f.Proxy.model(f)
+        check(f.Shape.isValid() and len(f.Shape.Solids) == len(m.pieces) and abs(f.PartMass - m.mass) < 1e-9,
+              f"{f.Label}: {len(m.pieces)} solids, {f.PartMass:.1f} kg")
+    il = interference.check_lines(ck7)
+    check(il == ["No solids overlap."], f"ladder, counter, bench and stove clear of the house: {il[:4]}")
+    check("stove clearance zone" in ck7.Report, "unshielded stove: walls inside its 36 in clearance found")
+    stove.Shielded = True
+    doc7.recompute()
+    check("stove clearance zone" not in ck7.Report, "shielded stove: clear at 12 in")
+    a7 = ck7.Proxy.analysis(ck7)[0]
+    log("interior house unladen", round(a7.unladen.mass), "kg")
+    # Storage stairs on the ladder's spot run into the wheel well, and their
+    # headroom zone into the arched ceiling.
+    st = IF.make_fitting(doc7, "Stairs", Height=rise)
+    sp = INT.StairParams(top=rise)
+    st.Placement.Base = App.Vector(xf7 + lp.x0 - sp.run, -lp.half, fz)
+    ck7.Parts = [p for p in ck7.Parts if p != lad] + [st]
+    doc7.recompute()
+    il = interference.check_lines(ck7)
+    check(any("Stairs" in ln and "Wheel well" in ln for ln in il), f"stairs over the wheel well found: {il[1:3]}")
+    check("stair headroom zone" in ck7.Report, "stair headroom under the loft's ceiling found")
+    lines = HF.bill([p for p in parts7] + [st, cnt, bench])
+    check(any("stairs" in ln for ln in lines) and any("kitchen" in ln for ln in lines), "bill with interior parts")
+
     log("TRAILER_HEADLESS_OK")
 except Exception:
     log(traceback.format_exc())

@@ -80,6 +80,9 @@ class TinyHouseParams:
     roofing: float = 0.45
     loft_length: float = 10 * FT  # 0 = no loft
     loft_at_front: bool = False
+    loft_guard: float = -1.0  # guard rail height; < 0 = the least the appendix asks; 0 = none
+    loft_access: float = 24 * IN  # gap in the guard for the stairs or ladder
+    loft_access_side: str = "auto"  # gap at the "left" (-y) or "right" (+y) wall or in the "middle"; auto: a shed roof's high side
     room_under: float = 76 * IN
     well_clearance: float = 75.0  # tyre to well box, all round (estimate: spring travel)
     timber: str = "spruce"
@@ -154,6 +157,13 @@ def wells_from_chassis(cm, x_front, width, floor_total, clearance, ply=3 / 4 * I
     return x0, x1, y_inner, top + ply
 
 
+def access_side(hp):
+    """Side of the loft guard's gap: as asked, or a shed roof's high side."""
+    if hp.loft_access_side in ("left", "right", "middle"):
+        return hp.loft_access_side
+    return "right" if hp.roof == H.SHED else "left"
+
+
 def layout(hp, cm):
     """Place every part of the house on chassis model cm."""
     cp = cm.params
@@ -220,9 +230,10 @@ def layout(hp, cm):
         notch_l = notch_r = []
     first_r = L - math.floor((L - 1e-6) / hp.stud_spacing) * hp.stud_spacing
 
-    def end_top(y_of_u):
-        return [(u, roof.bottom(y_of_u(u)) - ft) for u in (0.0, Le / 2, Le)] if hp.roof == H.GABLE else \
-            [(u, roof.bottom(y_of_u(u)) - ft) for u in (0.0, Le)]
+    def end_top(u_of_y):
+        """End wall top line along the wall (u) from the roof profile."""
+        pts = [(u_of_y(y), z - ft) for y, z in roof.points(-(hw - d), hw - d)]
+        return sorted(pts)
 
     walls = {
         "Wall left": (W.StudWallParams(length=L, top_points=[(0.0, hp.eave), (L, hp.eave)], notches=notch_l,
@@ -230,14 +241,14 @@ def layout(hp, cm):
                       Pose(xf, -hw, cp.frame_top + ft, 0.0)),
         "Wall right": (W.StudWallParams(length=L, top_points=[(0.0, hi), (L, hi)], notches=notch_r,
                                         lining_inset=d, first=first_r,
-                                        slope_out=t if hp.roof == H.GABLE else 0.0,
+                                        slope_out=t if hp.roof != H.SHED else 0.0,
                                         slope_in=t if hp.roof == H.SHED else 0.0, name="Wall right", **common),
                        Pose(xf + L, hw, cp.frame_top + ft, 180.0)),
-        "Wall front": (W.StudWallParams(length=Le, top_points=end_top(lambda u: hw - d - u),
+        "Wall front": (W.StudWallParams(length=Le, top_points=end_top(lambda y: hw - d - y),
                                         sheathing_ext=d + ts, cladding_ext=d + ts + tc, lining_inset=tl,
                                         name="Wall front", **common),
                        Pose(xf, hw - d, cp.frame_top + ft, -90.0)),
-        "Wall rear": (W.StudWallParams(length=Le, top_points=end_top(lambda u: -(hw - d) + u),
+        "Wall rear": (W.StudWallParams(length=Le, top_points=end_top(lambda y: y + hw - d),
                                        sheathing_ext=d + ts, cladding_ext=d + ts + tc, lining_inset=tl,
                                        name="Wall rear", **common),
                       Pose(xf + L, -(hw - d), cp.frame_top + ft, 90.0)),
@@ -252,8 +263,14 @@ def layout(hp, cm):
         x0 = max(d + tl, x1 - hp.loft_length)
         if hp.loft_at_front:
             x0, x1 = d + tl, min(L - d - tl, d + tl + hp.loft_length)
-        loft = H.LoftParams(x0=x0, x1=x1, half=hw - d - tl, floor_top=finish_top, room_under=hp.room_under,
-                            timber=hp.timber, name="Loft")
+        half = hw - d - tl
+        side = access_side(hp)
+        gap = {"left": (-half, -half + hp.loft_access), "right": (half - hp.loft_access, half),
+               "middle": (-hp.loft_access / 2, hp.loft_access / 2)}[side]
+        loft = H.LoftParams(x0=x0, x1=x1, half=half, floor_top=finish_top, room_under=hp.room_under,
+                            timber=hp.timber, open_end="x1" if hp.loft_at_front else "x0",
+                            gap=gap if hp.loft_access > 0 else None,
+                            ceiling=H._offset_profile(roof.profile(), -tl), name="Loft")
         parts["Loft"] = PlacedPart("Loft", loft, Pose())
 
     # Every part in trailer coordinates: house parts at the house origin.
@@ -263,26 +280,39 @@ def layout(hp, cm):
 
     # Height stack-up (Morrison p. 109 gives the pieces; the envelope
     # check sees the real highest point from the solids).
-    k = math.sqrt(1 + t * t)
-    peak_y = 0.0 if hp.roof == H.GABLE else hw
+    sym = hp.roof in H.SYMMETRIC
+    peak_y = 0.0 if sym else hw
     peak = roof.top(peak_y + (roof.overhang if hp.roof == H.SHED else 0.0))
     stack += [("Trailer deck above the road", cp.frame_top),
               ("Subfloor (flashing, joists, sheathing)", ft),
               ("Finish floor", finish_top - ft)]
     if loft:
         stack += [("Room under the loft", loft.room_under), ("Loft joists and deck", loft.depth + loft.deck)]
-        ceil_peak = roof.bottom(peak_y) - tl * k
+        ceil_peak = roof.at(peak_y, -tl)
         stack.append(("Loft deck to the ceiling at its highest", ceil_peak - loft.top))
         stack.append(("Ceiling to the roof top", peak - ceil_peak))
-        ceil_side = roof.bottom(-loft.half) - tl * k
+        ceil_side = roof.at(-loft.half, -tl)
         if loft.top > ceil_side - 1e-6:
             findings.append(Finding(FAIL, f"The loft deck ({loft.top + cp.frame_top:.0f} mm above the road) is "
                                     f"above the ceiling at the walls: lower the room under the loft or raise "
                                     f"the walls.", "loft"))
         head = ceil_peak - loft.top
+        # Loft guard: at least 36 in or half the clear height, whichever is
+        # less (IRC tiny house appendix AQ104.2.5, BB104.2.5, R327.4).
+        need = min(36 * IN, head / 2)
+        if hp.loft_guard < 0:
+            loft.guard = math.ceil(need / 5) * 5
+        else:
+            loft.guard = hp.loft_guard
+        if loft.guard < need - 1e-6:
+            from . import interior as I
+            findings.append(Finding(WARN, f"Loft guard {loft.guard:.0f} mm high; the open side needs at least "
+                                    f"{need:.0f} mm (36 in or half the clear height of {head:.0f} mm, whichever "
+                                    f"is less).", "loft guard", f"{I.APPX}: AQ104.2.5 / BB104.2.5 / R327.4",
+                                    I.APPX_STATUS))
         findings.append(Finding(INFO, f"Loft headroom {head:.0f} mm at its highest, "
                                 f"{max(0.0, ceil_side - loft.top):.0f} mm at the "
-                                f"{'walls' if hp.roof == H.GABLE else 'low wall'}.", "loft headroom"))
+                                f"{'walls' if sym else 'low wall'}.", "loft headroom"))
         # Loft egress window: sill at most 44 in above the loft floor (Morrison p. 110).
         for role in ("Wall rear",) if not hp.loft_at_front else ("Wall front",):
             for o in walls[role][0].openings:
@@ -293,8 +323,8 @@ def layout(hp, cm):
                                                 f"escape window needs at most 44 in (1118 mm).", "loft egress",
                                                 f"{MORRISON}, p. 110", "book"))
     else:
-        stack.append(("Floor to the ceiling at its highest", roof.bottom(peak_y) - tl * k - finish_top))
-        stack.append(("Ceiling to the roof top", peak - roof.bottom(peak_y) + tl * k))
+        stack.append(("Floor to the ceiling at its highest", roof.at(peak_y, -tl) - finish_top))
+        stack.append(("Ceiling to the roof top", peak - roof.at(peak_y, -tl)))
     stack.append(("Highest point above the road", peak + cp.frame_top))
 
     # Wheels sticking out past the walls (fenders outside the house).

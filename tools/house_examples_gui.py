@@ -33,7 +33,7 @@ FITTING = [  # (catalogue key, fill %, where): where = "left", "right" or "loft"
     ("fridge_230v_97l", 0, "left"), ("hob_induction_2zone", 0, "left"),
     ("water_tank_100l", 100, "left"), ("lifepo4_12v_100ah", 0, "right"),
     ("lifepo4_12v_100ah", 0, "right"), ("toilet_composting", 0, "right"),
-    ("stove_wood_tiny_mini", 0, "right"), ("mattress_foam_queen_10in", 0, "loft"),
+    ("mattress_foam_queen_10in", 0, "loft"),
 ]
 
 EXAMPLES = [
@@ -43,9 +43,11 @@ EXAMPLES = [
      "chassis": {}, "house": {}, "fit": FITTING},
     {"id": "house24", "title": "24 ft shed roof, loft at the front",
      "text": "Longer, with a shed roof rising to the right so the loft has its headroom along one whole "
-             "wall (Morrison's reason for a shed roof), and the loft over the hitch end.",
+             "wall (Morrison's reason for a shed roof), and the loft over the hitch end. The loft's edge "
+             "falls over the wheel wells, so the ladder stands in the middle, between them.",
      "chassis": {"BoxLength": 24 * FT, "DrawbarLength": 5 * FT},
-     "house": {"RoofType": "Shed", "Rise": 950, "EaveHeight": 2250, "LoftAtFront": True},
+     "house": {"RoofType": "Shed", "Rise": 950, "EaveHeight": 2250, "LoftAtFront": True,
+               "LoftAccessSide": "middle"},
      "fit": FITTING + [("water_tank_100l", 100, "left")]},
     {"id": "house16", "title": "16 ft cabin, no loft, tall walls",
      "text": "A short single-room house: no loft, walls 2.6 m high, lighter 3500 lb axles. The whole "
@@ -55,6 +57,30 @@ EXAMPLES = [
      "fit": [("mattress_foam_140x200_16cm", 0, "rear"), ("hob_induction_2zone", 0, "left"),
              ("fridge_230v_97l", 0, "right"), ("lifepo4_12v_100ah", 0, "right"),
              ("toilet_composting", 0, "right"), ("water_tank_60l_underbody", 100, "left")]},
+    {"id": "house20arch", "title": "20 ft arched roof, ladder, galley and a wood stove",
+     "text": "The same trailer with an arched roof (a circle through both eaves, 731 mm rise), so the loft "
+             "has more headroom at its sides than under a gable. Fitted from the interior parts: a ladder in "
+             "the loft guard's gap, a galley counter with a sink cut-out and the hob on it, a bench box, and "
+             "a small wood stove shielded down to 12 in.",
+     "chassis": {}, "house": {"RoofType": "Arched", "Rise": 731},
+     "access": "Ladder",
+     "interior": [("Counter", "left", 1500, {"SinkWidth": 400, "SinkPosition": 200},
+                   ["hob_induction_2zone"]),
+                  ("Box", "right", 1000, {"Height": 450, "Width": 500}, [])],
+     "fit": [("stove_wood_tiny_3kw", 0, "right"), ("fridge_230v_97l", 0, "left"),
+             ("lifepo4_12v_100ah", 0, "right"), ("toilet_composting", 0, "right"),
+             ("mattress_foam_queen_10in", 0, "loft")]},
+    {"id": "house24gambrel", "title": "24 ft gambrel roof with storage stairs",
+     "text": "A barn-shaped roof: steep lower slopes, flatter upper ones, for a wider loft. Storage stairs "
+             "climb to the loft in the guard's gap. The check finds what such stairs meet under a 13'6\" "
+             "limit: their 6'2\" headroom zone runs into the ceiling.",
+     "chassis": {"BoxLength": 24 * FT}, "house": {"RoofType": "Gambrel", "Rise": 850, "EaveHeight": 2250},
+     "access": "Stairs",
+     "interior": [("Counter", "right", 1500, {"SinkWidth": 400, "SinkPosition": 200},
+                   ["hob_induction_2zone"])],
+     "fit": [("fridge_230v_97l", 0, "left"), ("water_tank_100l", 100, "left"),
+             ("lifepo4_12v_100ah", 0, "right"), ("toilet_composting", 0, "left"),
+             ("mattress_foam_queen_10in", 0, "loft")]},
 ]
 
 try:
@@ -72,12 +98,15 @@ try:
     from freecad.trailer import features as F
     from freecad.trailer import house_feature as HF
     from freecad.trailer import interference
+    from freecad.trailer import interior as INT
+    from freecad.trailer import interior_feature as IF
     from freecad.trailer import rules
     from freecad.trailer import tinyhouse as TH
 
-    def fit_out(doc, house, fit):
-        """Place catalogue items along the walls, clear of the wheel wells,
-        the door's swing and each other."""
+    def fit_out(doc, house, fit, access="Ladder", interior=()):
+        """Place the loft's ladder or stairs in the guard's gap, interior
+        parts and catalogue items along the walls, clear of the wheel
+        wells, the door's swing and each other."""
         lay = HF.house_layout(house)
         xf, deck = lay.origin
         hp = lay.params
@@ -95,12 +124,52 @@ try:
                 a = lay.length - o.u1
                 blocked["right"].append((a - 50, a + o.width + 50))
         loft = lay.parts.get("Loft")
-        if loft:  # the ladder end of the room under the loft is kept free
-            lp = loft.params
-            for side in ("left", "right"):
-                blocked[side].append((lp.x0 - 700, lp.x0) if not hp.loft_at_front else (lp.x1, lp.x1 + 700))
-        cursor = {"left": x0, "right": x0}
         objs = []
+        fz = deck + lay.finish_top
+        if loft:  # the ladder or stairs in the guard's gap
+            lp = loft.params
+            rise = lp.top - lay.finish_top
+            side = TH.access_side(hp)
+            if access == "Stairs":
+                run, wid = INT.StairParams(top=rise).run, 24 * IN
+            else:
+                lad = INT.LadderParams(top=rise, extension=300)
+                for angle in (75.0, 80.0):  # steeper when the foot would land on a wheel well
+                    lad.angle = angle
+                    run = lad.run + lad.rail[1] + 40
+                    foot = (lp.x0 - run, lp.x0) if not hp.loft_at_front else (lp.x1, lp.x1 + run)
+                    if not any(foot[0] < b and foot[1] > a for a, b in blocked.get(TH.access_side(hp), [])):
+                        break
+                wid = 16 * IN + 2 * lad.rail[0]
+            # y0 of the access across the house (its left edge, -y side)
+            ya = {"left": -inner, "right": inner - wid, "middle": -wid / 2}[side]
+            if not hp.loft_at_front:
+                xo, yaw, yo = lp.x0 - run, 0.0, ya
+                span = (lp.x0 - run - 50, lp.x0)
+            else:
+                xo, yaw, yo = lp.x1 + run, 180.0, ya + wid
+                span = (lp.x1, lp.x1 + run + 50)
+            if access != "Stairs":
+                xo += (40 if not hp.loft_at_front else -40) + (lad.rail[1] if not hp.loft_at_front else -lad.rail[1])
+            values = {"Height": rise}
+            if access == "Ladder":
+                values.update(RailExtension=300, Angle=lad.angle)
+            wl = lay.parts.get("Wheel well " + side)
+            if access == "Stairs" and wl is not None:  # build the stairs over the wheel well
+                w = wl.params
+                ys = (-inner - 10, -w.y_inner + 5) if side == "left" else (w.y_inner - 5, inner + 10)
+                fx = sorted((x - xo) if yaw == 0 else (xo - x) for x in (w.x0 - 5, w.x1 + 5))
+                fy = sorted((y - yo) if yaw == 0 else (yo - y) for y in ys)
+                if fx[1] > 0 and fx[0] < run and fy[1] > 0 and fy[0] < wid:
+                    values.update(NotchStart=max(fx[0], 0.0), NotchEnd=min(fx[1], run),
+                                  NotchHeight=w.height - lay.finish_top + 5,
+                                  NotchDepth=fy[1] if fy[0] <= 0 else -(wid - fy[0]))
+            objs.append(IF.make_fitting(doc, access, (xf + xo, yo, fz), yaw=yaw, **values))
+            if side in blocked:
+                blocked[side].append(span)
+            for other in ("left", "right"):
+                if other != side:
+                    blocked[other].append((lp.x0 - 400, lp.x0) if not hp.loft_at_front else (lp.x1, lp.x1 + 400))
         # Across the rear wall first (a bed), turned a quarter.
         for key, fill, where in fit:
             if where != "rear":
@@ -122,7 +191,9 @@ try:
             x1 -= 40
 
         def spot(where, L):
-            x = cursor[where]
+            """First place from the front end with room for L, clear of the
+            blocked spans and what is already placed on that side."""
+            x = x0
             moved = True
             while moved:
                 moved = False
@@ -132,6 +203,26 @@ try:
                         moved = True
             return x if x + L <= x1 else None
 
+        for kind, where, length, values, on in interior:
+            depth = values.get("Width", IF.DEFAULTS[kind].get("Width", 600.0))
+            height = values.get("Height", IF.DEFAULTS[kind].get("Height", 900.0))
+            x = spot(where, length)
+            if x is None:
+                log("no room for", kind)
+                continue
+            blocked[where].append((x, x + length + 40))
+            if where == "left":
+                pos, yaw = (xf + x + length, -inner + depth, fz), 180.0
+            else:
+                pos, yaw = (xf + x, inner - depth, fz), 0.0
+            objs.append(IF.make_fitting(doc, kind, pos, yaw=yaw, Length=length,
+                                        **{"Width": depth, "Height": height, **values}))
+            for k, key in enumerate(on):  # equipment standing on it (a hob on the counter)
+                it = K.item(key)
+                sx = values.get("SinkPosition", 0) + values.get("SinkWidth", 0) if values.get("SinkWidth") else 0
+                cx = x + sx + 60 + it.size[0] / 2 if where == "right" else x + length - sx - 60 - it.size[0] / 2
+                cy = (-1 if where == "left" else 1) * (inner - depth / 2)
+                objs.append(EF.make_equipment(doc, key, (xf + cx, cy, fz + height)))
         for key, fill, where in fit:
             if where == "rear":
                 continue
@@ -143,17 +234,22 @@ try:
                 lp = loft.params
                 pos = (xf + (lp.x0 + lp.x1) / 2, 0.0, deck + lp.top)
             else:
-                x = spot(where, L)
+                gap = K.stove_clearance(None, True) + 5 if K.is_stove(it) else 15
+                x = spot(where, L + 2 * gap)
                 if x is None:  # full: try the other side
                     where = "right" if where == "left" else "left"
-                    x = spot(where, L)
+                    x = spot(where, L + 2 * gap)
                 if x is None:
-                    log("no room for", key)
+                    log("no room for", key, L, {k: [(round(a), round(b)) for a, b in v] for k, v in blocked.items()},
+                        round(x1))
                     continue
-                cursor[where] = x + L + 40
-                y = (-1 if where == "left" else 1) * (inner - W / 2 - 15)
-                pos = (xf + x + L / 2, y, deck + lay.finish_top)
-            objs.append(EF.make_equipment(doc, key, pos, fill))
+                blocked[where].append((x, x + L + 2 * gap + 40))
+                y = (-1 if where == "left" else 1) * (inner - W / 2 - gap)
+                pos = (xf + x + gap + L / 2, y, deck + lay.finish_top)
+            obj = EF.make_equipment(doc, key, pos, fill)
+            if K.is_stove(it):
+                obj.Shielded = True
+            objs.append(obj)
         return objs
 
     built = []
@@ -185,13 +281,14 @@ try:
             door.Position = [o for o in dflt["Wall right"] if o.kind == "door"][0].u
             for e in eqs:
                 doc.removeObject(e.Name)
-            eqs = fit_out(doc, house, ex["fit"])
+            eqs = fit_out(doc, house, ex["fit"], ex.get("access", "Ladder"), ex.get("interior", ()))
             ck.Parts = [house] + parts + eqs
             doc.recompute()
             F.place_axle(ck, 0.12)
             doc.recompute()
             clash = interference.check_lines(ck)
-            if clash == ["No solids overlap."] and "swing" not in ck.Report and "openings overlap" not in ck.Report:
+            if clash == ["No solids overlap."] and "swing" not in ck.Report and "openings overlap" not in ck.Report \
+                    and "stove clearance zone" not in ck.Report:
                 break
             log("round", _round, ex["id"], clash[:2])
         a, prof, tow = ck.Proxy.analysis(ck)
@@ -210,11 +307,14 @@ try:
             for pc in m.pieces:
                 comps[pc.component] = comps.get(pc.component, 0.0) + pc.mass
         hfind = house.Proxy.findings(house)
-        pfind = [f for part in parts for f in part.Proxy.findings(part)]
+        pfind = [f for part in parts + [e for e in eqs if hasattr(e, "Kind")] for f in part.Proxy.findings(part)]
         built.append({
             "id": ex["id"], "title": ex["title"], "text": ex["text"],
             "house_mass": sum(p.PartMass for p in parts),
-            "equipment": [[e.Label, e.EmptyMass, e.ContentsMass, e.Status] for e in eqs],
+            "equipment": [[e.Label, e.EmptyMass, e.ContentsMass, e.Status] for e in eqs
+                          if hasattr(e, "EmptyMass")],
+            "interior": [[e.Label, e.Kind, e.PartMass, e.Findings] for e in eqs if hasattr(e, "Kind")
+                         and hasattr(e, "PartMass")],
             "unladen": a.unladen.mass, "laden": a.laden.mass, "nose": a.design.nose_laden,
             "nose_pct": a.loads_laden.nose_fraction * 100, "axle_x": a.design.coupling_to_axle,
             "axle_load": max(a.design.axle_loads), "axles": int(ch.AxleCount), "axle_rating": ch.AxleRating,

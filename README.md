@@ -6,7 +6,8 @@ the body on it, and checks the design as you work: total mass against the
 licence and brake limits, axle position and nose load from the centre of
 gravity, side-to-side balance, and the size limits of your country.
 
-Version 0.3: the trailer core, the teardrop body and the stud-framed tiny house.
+Version 0.4: the trailer core, the teardrop body, the stud-framed tiny house
+and interior parts.
 
 **Trailer core.** A chassis (frame of rectangular hollow sections, A-frame or
 single drawbar, one to three axles, wheels, coupling), point masses for
@@ -46,12 +47,24 @@ every 24 in, king studs and headers round each door and window, foam,
 sheathing run down over the floor edge, cladding, lining), a gable or shed
 roof (rafters over the studs, ridge, foam, sheathing, steel roofing,
 ceiling) and a loft. A TinyHouse object holds the shared choices (size,
-roof, wall build-up, loft) so the corners and eaves always meet; doors
+roof, wall build-up, loft) so the corners and eaves always meet. The roof
+can be a gable, a shed, a gambrel (barn) or an arch; the loft gets a guard
+rail on its open side with a gap for the stairs or ladder. Doors
 and windows are their own objects listed on each wall. "Stud wall" makes a
 lone wall for anything else. The house checks the height stack-up and loft
 headroom, the room under the loft and the loft escape window (Morrison), a
 door over a wheel well, door width, joists over crossmembers (Louche) and
-the mass per metre against Morrison's rule of thumb.
+the mass per metre against Morrison's rule of thumb, and the loft guard's
+height against the US tiny house appendix to the IRC.
+
+**Interior parts.** "Interior part" adds storage stairs (plywood boxes,
+with a landing platform as an option), a loft ladder, a galley counter
+(carcass, butcher block worktop, sink cut-out, a gap for the fridge) or a
+storage box (bench, bed platform). Stairs and ladders are checked against
+the IRC tiny house appendix (width, risers and treads, rung spacing,
+angle; sources in [docs/interior-sources.md](docs/interior-sources.md)),
+and the stairs carry their 6'2" headroom as a clearance zone that the
+check tests against every other solid.
 
 **Equipment.** A catalogue of 50 real products with sourced masses and
 sizes (batteries, fridges, water tanks, gas cylinders, solar panels,
@@ -59,11 +72,15 @@ windows, doors, roof vents, mattresses, toilets, heaters, stoves, running
 gear), named by type. Place one in the model; its empty mass counts as
 unladen and what it holds (water, gas) as payload, by how full it is.
 Every figure links to its source in [docs/catalogue-sources.md](docs/catalogue-sources.md);
-figures not read at the source are flagged in the report.
+figures not read at the source are flagged in the report. A wood stove
+carries its clearance to combustibles as a zone: 36 in for an unlisted
+stove, the label's figure for a listed one, cut to 12 in by a shield.
 
 Tools for any design: "Interference check" finds solids that overlap
 anywhere on the trailer (a wall through the roof, a tank in a wheel well),
-and "Bill of materials" lists timber lengths by section, sheet areas and
+the check's "Clearances" section lists anything standing in a door's
+swing, a stair's headroom or a stove's clearance, and "Bill of materials"
+lists timber lengths by section, sheet areas and
 masses by component.
 
 ![Tiny house on its trailer](docs/images/house.png)
