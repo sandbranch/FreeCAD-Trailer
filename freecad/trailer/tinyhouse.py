@@ -34,6 +34,9 @@ IN = 25.4
 FT = 12 * IN
 MORRISON = H.MORRISON
 LOUCHE = H.LOUCHE
+HABITABLE = 80 * IN  # 6'8": habitable space and hallways (AQ103.1)
+KITCHEN = 76 * IN  # 6'4": bathrooms, toilet rooms and kitchens (AQ103.1)
+LOFT_AREA = 35 * FT * FT  # AQ104.1.1
 
 #: A deck-between-the-wheels trailer for a 20 ft house (Morrison pp. 138-139
 #: "car hauler"; Louche p. 42 axles of 5000 to 5200 lb each), as chassis
@@ -47,8 +50,8 @@ CHASSIS_PRESET = {
     "FittingsMass": 40.0, "CouplingRating": 600.0, "GrossRating": 4720.0, "Brakes": "Electric",
 }
 
-ROLES = ["Floor", "Wheel well left", "Wheel well right", "Wall left", "Wall right", "Wall front",
-         "Wall rear", "Roof", "Loft"]
+ROLES = ["Floor", "Floor upper", "Wheel well left", "Wheel well right", "Wall left", "Wall right", "Wall front",
+         "Wall rear", "Roof", "Loft", "Upper guard"]
 WALLS = ["Wall left", "Wall right", "Wall front", "Wall rear"]
 
 
@@ -86,15 +89,24 @@ class TinyHouseParams:
     room_under: float = 76 * IN
     well_clearance: float = 75.0  # tyre to well box, all round (estimate: spring travel)
     timber: str = "spruce"
+    dormers: list = None  # shed dormers on a gable: [(side, x0, x1, eave)] (see houseparts.RoofParams)
+    # One dormer (or a pair) from the house object's properties, used when
+    # `dormers` is None: side "left", "right", "both" or "" for none.
+    dormer_side: str = ""
+    dormer_start: float = 0.0  # along the house from its front (wall framing)
+    dormer_end: float = 0.0
+    dormer_eave: float = 3000.0  # raised wall's height above the subfloor
     openings: dict = None  # role -> [framing.Opening]; None = default_openings()
 
 
-def default_openings(L, Wd, eave, front_loft=0.0, wells=()):
+def default_openings(L, Wd, eave, front_loft=0.0, wells=(), front_step=0.0, upper=0.0):
     """A door in the right wall (the kerb side where traffic keeps right),
     windows in every wall. Positions in each wall's own u (see layout).
     The door is in the front quarter, ahead of the wheel wells, or just
     behind a loft over the front (a door is taller than the room under a
-    loft)."""
+    loft) or a gooseneck's raised floor. That floor stands front_step
+    higher (over the first `upper` mm), so the front wall's window comes
+    down with it and side windows over it sit 300 mm above it."""
     door_x = max(L * 0.28 - 36 * IN, front_loft + 150.0)
     for a, b in wells:  # (x0, x1) of the wheel wells: go behind them
         if door_x < b + 150.0 and door_x + 36 * IN > a - 150.0:
@@ -107,14 +119,23 @@ def default_openings(L, Wd, eave, front_loft=0.0, wells=()):
         win_u = L - 300 - 30 * IN - 150
         if win_u < door_u + 36 * IN + 300 and win_u + 30 * IN > door_u - 300:
             win_u = max(300.0, door_u - 300 - 30 * IN)
-    return {
+    out = {
         "Wall right": [Fr.Opening(door_u, 0.0, 36 * IN, 80 * IN, "door", 5.5 * IN, "Door"),
                        Fr.Opening(win_u, 900.0, 30 * IN, 42 * IN, "window", 5.5 * IN, "Window R1")],
         "Wall left": [Fr.Opening(L * 0.25, 900.0, 30 * IN, 42 * IN, "window", 5.5 * IN, "Window L1"),
                       Fr.Opening(L * 0.6, 900.0, 30 * IN, 42 * IN, "window", 5.5 * IN, "Window L2")],
-        "Wall front": [Fr.Opening(Wd / 2 - 12 * IN, 1000.0, 24 * IN, 36 * IN, "window", 5.5 * IN,
+        "Wall front": [Fr.Opening(Wd / 2 - 12 * IN, max(300.0, 1000.0 - front_step), 24 * IN, 36 * IN, "window",
+                                  5.5 * IN,
                                   "Window F1")],
     }
+    if upper > 0 and front_step > 0:
+        for role in ("Wall left", "Wall right"):
+            for o in out[role]:
+                x0 = o.u if role == "Wall left" else L - o.u1
+                if o.kind == "window" and x0 < upper + 150.0:
+                    o.v = front_step + 300.0
+                    o.height = min(o.height, max(300.0, eave - o.v - o.header - 3 * 1.5 * IN - 50.0))
+    return out
 
 
 @dataclass
@@ -135,6 +156,13 @@ class HouseLayout:
     parts: dict  # role -> PlacedPart
     findings: list
     stack: list  # (label, mm) rows of the height stack-up
+    upper: float = 0.0  # gooseneck: the raised floor reaches this far from the house front
+    step: float = 0.0  # ... and stands this much higher
+
+    @property
+    def well_spans(self):
+        """(x0, x1) of the wheel wells in house x (the main floor starts at `upper`)."""
+        return [(a + self.upper, b + self.upper) for a, b, _y in self.parts["Floor"].params.wells]
 
 
 def wells_from_chassis(cm, x_front, width, floor_total, clearance, ply=3 / 4 * IN):
@@ -157,6 +185,14 @@ def wells_from_chassis(cm, x_front, width, floor_total, clearance, ply=3 / 4 * I
     return x0, x1, y_inner, top + ply
 
 
+def dormer_list(hp):
+    """[(side, x0, x1, eave)]: as given, or from the dormer_* fields."""
+    if hp.dormers is not None:
+        return hp.dormers
+    sides = {"left": ["left"], "right": ["right"], "both": ["left", "right"]}.get(hp.dormer_side, [])
+    return [(sd, hp.dormer_start, hp.dormer_end, hp.dormer_eave) for sd in sides]
+
+
 def access_side(hp):
     """Side of the loft guard's gap: as asked, or a shed roof's high side."""
     if hp.loft_access_side in ("left", "right", "middle"):
@@ -167,16 +203,21 @@ def access_side(hp):
 def layout(hp, cm):
     """Place every part of the house on chassis model cm."""
     cp = cm.params
-    L = hp.length or cp.box_length
-    xf = hp.x_front if hp.x_front >= 0 else cp.drawbar_length
+    goose = cp.gooseneck
+    L = hp.length or (cp.box_length + (cp.drawbar_length + cp.neck_ahead if goose else 0.0))
+    xf = hp.x_front if hp.x_front >= 0 else (-cp.neck_ahead if goose else cp.drawbar_length)
+    # Gooseneck: a raised floor over the neck, from the house front to the box front.
+    xu = min(L, max(0.0, cp.drawbar_length - xf)) if goose else 0.0
+    step = cp.neck_rise if xu > 0 else 0.0
     Wd, hw = hp.width, hp.width / 2
     d, s, ts, tc, tl = hp.stud_depth, hp.stud, hp.wall_sheathing, hp.cladding, hp.lining
     findings, stack = [], []
     front_loft = d + tl + hp.loft_length if hp.loft_length > 0 and hp.loft_at_front else 0.0
+    front_loft = max(front_loft, xu)
     ft0 = hp.joist_depth + hp.floor_sheathing + 0.5
     w0 = wells_from_chassis(cm, xf, Wd, ft0, hp.well_clearance)
     openings = hp.openings if hp.openings is not None else \
-        default_openings(L, Wd - 2 * d, hp.eave, front_loft, [(w0[0], w0[1])] if w0 else ())
+        default_openings(L, Wd - 2 * d, hp.eave, front_loft, [(w0[0], w0[1])] if w0 else (), step, xu)
 
     floor = H.SubfloorParams(length=L, width=Wd, joist=s, depth=hp.joist_depth, spacing=hp.joist_spacing,
                              insulation=hp.insulation, sheathing=hp.floor_sheathing, timber=hp.timber,
@@ -204,13 +245,31 @@ def layout(hp, cm):
         if wx0 < d or wx1 > L - d:
             findings.append(Finding(WARN, "The wheel wells reach into an end wall: move the axles or "
                                     "lengthen the house.", "wheel wells"))
-    parts["Floor"] = PlacedPart("Floor", floor, Pose())
+    placed = set()
+    if xu > 0:
+        # Main floor behind the step; the raised floor on the neck frame.
+        floor.length = L - xu
+        floor.wells = [(a - xu, b - xu, c) for a, b, c in floor.wells]
+        floor.inside_wells = [(a - xu, b - xu, c) for a, b, c in floor.inside_wells]
+        floor.avoid = [(a - xu, b - xu) for a, b in floor.avoid]
+        floor.inside = (max(0.0, inside[0] - xu), inside[1] - xu, inside[2])
+        upper = H.SubfloorParams(length=xu, width=Wd, joist=s, depth=hp.joist_depth, spacing=hp.joist_spacing,
+                                 insulation=hp.insulation, sheathing=hp.floor_sheathing, timber=hp.timber,
+                                 finish=hp.finish, inside=(inside[0], xu, inside[2]), name="Floor upper")
+        upper.avoid = [(mb.p0[0] - mb.width / 2 - xf, mb.p0[0] + mb.width / 2 - xf)
+                       for mb in cm.members if mb.name.startswith("Neck crossmember")]
+        parts["Floor upper"] = PlacedPart("Floor upper", upper, Pose(xf, 0.0, cp.neck_top, 0.0))
+        parts["Floor"] = PlacedPart("Floor", floor, Pose(xf + xu, 0.0, cp.frame_top, 0.0))
+        placed |= {"Floor", "Floor upper"}
+    else:
+        parts["Floor"] = PlacedPart("Floor", floor, Pose())
     finish_top = ft + (hp.finish if hp.finish > 0 else 0.0)
 
     roof = H.RoofParams(kind=hp.roof, length=L, width=Wd, floor_top=ft, eave=hp.eave, rise=hp.rise,
                         rafter=s, depth=hp.rafter_depth, spacing=hp.stud_spacing, overhang=hp.overhang,
                         rake=hp.rake, min_barge=ts + tc, roofing=hp.roofing, insulation=hp.insulation,
-                        ceiling=tl, ceiling_material=hp.lining_material, inside=inside, timber=hp.timber)
+                        ceiling=tl, ceiling_material=hp.lining_material, inside=inside, timber=hp.timber,
+                        dormers=dormer_list(hp), cheek=(ts, d, tl))
     t = roof.slope
     parts["Roof"] = PlacedPart("Roof", roof, Pose())
     if hp.overhang < ts + tc + 1:
@@ -227,28 +286,46 @@ def layout(hp, cm):
         notch_l = [(wx0, wx1, notch_v)] if notch_v > 0 else []
         notch_r = [(L - wx1, L - wx0, notch_v)] if notch_v > 0 else []
     else:
-        notch_l = notch_r = []
+        notch_l, notch_r = [], []
+    if xu > 0:
+        notch_l = notch_l + [(0.0, xu, step)]
+        notch_r = notch_r + [(L - xu, L, step)]
     first_r = L - math.floor((L - 1e-6) / hp.stud_spacing) * hp.stud_spacing
 
-    def end_top(u_of_y):
-        """End wall top line along the wall (u) from the roof profile."""
-        pts = [(u_of_y(y), z - ft) for y, z in roof.points(-(hw - d), hw - d)]
+    def end_top(u_of_y, x):
+        """End wall top line along the wall (u) from the roof profile at x."""
+        pts = [(u_of_y(y), z - ft) for y, z in roof.at_x(x).points(-(hw - d), hw - d)]
         return sorted(pts)
 
+    def side_top(sd, h):
+        """Side wall top line from its start (u): raised under a dormer."""
+        pts = []
+        for xa, xb, pp in roof.sections():
+            e = (pp.dormer or {}).get(sd, h)
+            pts += [(xa, e), (xb, e)]
+        if sd == "right":
+            pts = [(L - x, e) for x, e in reversed(pts)]
+        out = []
+        for u, v in pts:  # drop repeated points, keep steps
+            if not out or abs(out[-1][0] - u) > 1e-6 or abs(out[-1][1] - v) > 1e-6:
+                out.append((u, v))
+        return out
+
     walls = {
-        "Wall left": (W.StudWallParams(length=L, top_points=[(0.0, hp.eave), (L, hp.eave)], notches=notch_l,
+        "Wall left": (W.StudWallParams(length=L, top_points=side_top("left", hp.eave), notches=notch_l,
                                        lining_inset=d, slope_out=t, name="Wall left", **common),
                       Pose(xf, -hw, cp.frame_top + ft, 0.0)),
-        "Wall right": (W.StudWallParams(length=L, top_points=[(0.0, hi), (L, hi)], notches=notch_r,
+        "Wall right": (W.StudWallParams(length=L, top_points=side_top("right", hi), notches=notch_r,
                                         lining_inset=d, first=first_r,
                                         slope_out=t if hp.roof != H.SHED else 0.0,
                                         slope_in=t if hp.roof == H.SHED else 0.0, name="Wall right", **common),
                        Pose(xf + L, hw, cp.frame_top + ft, 180.0)),
-        "Wall front": (W.StudWallParams(length=Le, top_points=end_top(lambda y: hw - d - y),
+        "Wall front": (W.StudWallParams(length=Le, top_points=[(u, v - step) for u, v in
+                                                               end_top(lambda y: hw - d - y, 0.0)],
                                         sheathing_ext=d + ts, cladding_ext=d + ts + tc, lining_inset=tl,
                                         name="Wall front", **common),
-                       Pose(xf, hw - d, cp.frame_top + ft, -90.0)),
-        "Wall rear": (W.StudWallParams(length=Le, top_points=end_top(lambda y: y + hw - d),
+                       Pose(xf, hw - d, cp.frame_top + ft + step, -90.0)),
+        "Wall rear": (W.StudWallParams(length=Le, top_points=end_top(lambda y: y + hw - d, L),
                                        sheathing_ext=d + ts, cladding_ext=d + ts + tc, lining_inset=tl,
                                        name="Wall rear", **common),
                       Pose(xf + L, -(hw - d), cp.frame_top + ft, 90.0)),
@@ -267,15 +344,45 @@ def layout(hp, cm):
         side = access_side(hp)
         gap = {"left": (-half, -half + hp.loft_access), "right": (half - hp.loft_access, half),
                "middle": (-hp.loft_access / 2, hp.loft_access / 2)}[side]
-        loft = H.LoftParams(x0=x0, x1=x1, half=half, floor_top=finish_top, room_under=hp.room_under,
+        loft = H.LoftParams(x0=x0, x1=x1, half=half,
+                            floor_top=finish_top + (step if hp.loft_at_front and x0 < xu else 0.0),
+                            room_under=hp.room_under,
                             timber=hp.timber, open_end="x1" if hp.loft_at_front else "x0",
                             gap=gap if hp.loft_access > 0 else None,
-                            ceiling=H._offset_profile(roof.profile(), -tl), name="Loft")
+                            ceiling=H._offset_profile(roof.at_x(x1 if hp.loft_at_front else x0).profile(), -tl),
+                            name="Loft")
         parts["Loft"] = PlacedPart("Loft", loft, Pose())
+
+    # Gooseneck: a guard along the raised floor's edge when it stands more
+    # than 30 in above the main floor (R312.1.1; the appendix's loft guard
+    # when its ceiling is under 6'8").
+    upper_findings = []
+    if xu > 0:
+        half = hw - d - tl
+        uf = finish_top + step
+        ceil_u = H._offset_profile(roof.at_x(xu).profile(), -tl)
+        head_u = max(z for _y, z in ceil_u) - uf
+        if step > 30 * IN:
+            need = 36 * IN if head_u >= HABITABLE else min(36 * IN, head_u / 2)
+            side = access_side(hp)
+            gap = {"left": (-half, -half + hp.loft_access), "right": (half - hp.loft_access, half),
+                   "middle": (-hp.loft_access / 2, hp.loft_access / 2)}[side]
+            g = H.LoftParams(x0=inside[0], x1=xu, half=half, floor_top=uf, room_under=0.0, timber=hp.timber,
+                             open_end="x1", gap=gap if hp.loft_access > 0 else None, ceiling=ceil_u,
+                             guard=math.ceil(need / 5) * 5 if hp.loft_guard < 0 else hp.loft_guard,
+                             guard_only=True, name="Upper guard")
+            if g.guard > 0:
+                parts["Upper guard"] = PlacedPart("Upper guard", g, Pose())
+            if g.guard < need - 1e-6:
+                from . import interior as I
+                upper_findings.append(Finding(WARN, f"Guard at the raised floor's edge {g.guard:.0f} mm high; it "
+                                              f"needs at least {need:.0f} mm.", "upper guard",
+                                              f"{I.APPX}: AQ104.2.5; IRC R312.1.2", I.APPX_STATUS))
+        upper_findings += upper_floor_findings(roof, hp, inside[0], xu, half, uf, tl, step)
 
     # Every part in trailer coordinates: house parts at the house origin.
     for role, pp in parts.items():
-        if role not in walls:
+        if role not in walls and role not in placed:
             pp.pose = Pose(xf, 0.0, cp.frame_top, 0.0)
 
     # Height stack-up (Morrison p. 109 gives the pieces; the envelope
@@ -283,6 +390,8 @@ def layout(hp, cm):
     sym = hp.roof in H.SYMMETRIC
     peak_y = 0.0 if sym else hw
     peak = roof.top(peak_y + (roof.overhang if hp.roof == H.SHED else 0.0))
+    if xu > 0:
+        stack.append(("Gooseneck: raised floor over the neck, above the main floor", step))
     stack += [("Trailer deck above the road", cp.frame_top),
               ("Subfloor (flashing, joists, sheathing)", ft),
               ("Finish floor", finish_top - ft)]
@@ -322,7 +431,10 @@ def layout(hp, cm):
                         findings.append(Finding(WARN, f"{o.name}: sill {sill:.0f} mm above the loft floor; an "
                                                 f"escape window needs at most 44 in (1118 mm).", "loft egress",
                                                 f"{MORRISON}, p. 110", "book"))
-    else:
+        findings += loft_area_findings(roof, loft, tl)
+    findings += ceiling_findings(roof, loft, finish_top, (max(d + tl, xu), L - d - tl), hw - d - tl, tl)
+    findings += upper_findings
+    if not loft:
         stack.append(("Floor to the ceiling at its highest", roof.at(peak_y, -tl) - finish_top))
         stack.append(("Ceiling to the roof top", peak - roof.at(peak_y, -tl)))
     stack.append(("Highest point above the road", peak + cp.frame_top))
@@ -335,7 +447,110 @@ def layout(hp, cm):
     if not cp.brakes or cp.brakes == "None":
         findings.append(Finding(WARN, "No brakes: Morrison asks for brakes on every tiny house on wheels.",
                                 "brakes", f"{MORRISON}, pp. 79-80", "book"))
-    return HouseLayout(hp, L, (xf, cp.frame_top), ft, finish_top, parts, findings, stack)
+    return HouseLayout(hp, L, (xf, cp.frame_top), ft, finish_top, parts, findings, stack, xu, step)
+
+
+def _clear_widths(pp, z_from, half, tl, n=200):
+    """Ceiling height above z_from at n + 1 points across the room."""
+    ys = [-half + 2 * half * k / n for k in range(n + 1)]
+    return [pp.at(y, -tl) - z_from for y in ys]
+
+
+def ceiling_findings(roof, loft, finish_top, room_x, half, tl):
+    """Ceiling heights in the room (US tiny house appendix AQ103.1):
+    6'8" in habitable space, 6'4" in kitchens and bathrooms, lofts lower.
+    The room is everything outside the loft; under the loft the room
+    below it counts."""
+    from . import interior as I
+    src = f"{I.APPX}: AQ103.1"
+    out = []
+    xa, xb = room_x
+    spans = [(xa, xb)]
+    if loft:
+        spans = [(a, b) for a, b in ((xa, loft.x0), (loft.x1, xb)) if b - a > 1.0]
+    lows, share = [], []
+    for a, b in spans:
+        for x0, x1, pp in roof.sections():
+            if min(b, x1) - max(a, x0) < 1.0:
+                continue
+            c = _clear_widths(pp, finish_top, half, tl)
+            lows.append(min(c))
+            share.append((min(b, x1) - max(a, x0), sum(1 for v in c if v >= HABITABLE - 1e-6) / len(c)))
+    if lows:
+        low = min(lows)
+        full = sum(w * f for w, f in share) / sum(w for w, _f in share)
+        if low < KITCHEN - 1e-6:
+            out.append(Finding(WARN, f"The ceiling over the main floor comes down to {low:.0f} mm; habitable "
+                               f"space needs 6'8\" ({HABITABLE:.0f} mm), kitchens and bathrooms 6'4\" "
+                               f"({KITCHEN:.0f} mm). {full:.0%} of the floor has 6'8\".", "ceiling height", src,
+                               I.APPX_STATUS))
+        else:
+            ok = low >= HABITABLE - 1e-6
+            what = "6'8\" or more" if ok else "enough for a kitchen or bathroom, under 6'8\" for other rooms"
+            out.append(Finding(INFO if ok else WARN, f"Ceiling over the main floor at least {low:.0f} mm ({what}); "
+                               f"{full:.0%} of the floor has 6'8\".", "ceiling height", src, I.APPX_STATUS))
+    if loft:
+        r = loft.room_under
+        if r < KITCHEN - 1e-6:
+            out.append(Finding(WARN, f"{r:.0f} mm under the loft: less than 6'4\" ({KITCHEN:.0f} mm), the least "
+                               f"for a kitchen or bathroom; 6'8\" for other rooms.", "ceiling height", src,
+                               I.APPX_STATUS))
+        elif r < HABITABLE - 1e-6:
+            out.append(Finding(INFO, f"{r:.0f} mm under the loft: enough for a kitchen or bathroom (6'4\"), "
+                               f"not for a living or sleeping room (6'8\").", "ceiling height", src,
+                               I.APPX_STATUS))
+    return out
+
+
+def upper_floor_findings(roof, hp, x0, x1, half, z, tl, step):
+    """The raised floor over a gooseneck: its ceiling, and when it stands
+    more than 30 in up with less than 6'8" over it, the loft rules
+    (AQ102.1 defines such a floor as a loft)."""
+    from types import SimpleNamespace
+    from . import interior as I
+    hi = max(max(_clear_widths(pp, z, half, tl)) for a, b, pp in roof.sections() if min(b, x1) > max(a, x0))
+    out = [Finding(INFO, f"Raised floor over the gooseneck, {step:.0f} mm up: {hi:.0f} mm to the ceiling at its "
+                   f"highest.", "raised floor")]
+    if step > 30 * IN and hi < HABITABLE:
+        out.append(Finding(INFO, "The raised floor is more than 30 in above the main floor with under 6'8\" over "
+                           "it: the appendix counts it as a loft (stairs, ladder, guard and area rules).",
+                           "raised floor", f"{I.APPX}: AQ102.1", I.APPX_STATUS))
+        out += loft_area_findings(roof, SimpleNamespace(x0=x0, x1=x1, half=half, top=z), tl)
+    return out
+
+
+def loft_area_findings(roof, loft, tl):
+    """Loft floor area and size (AQ104.1): at least 35 sq ft and 5 ft in
+    every direction, counting only where the ceiling is at least 3 ft
+    above the loft floor (16 in under a gable of 6:12 or steeper)."""
+    from . import interior as I
+    steep = roof.kind == H.GABLE and roof.slope >= 0.5 - 1e-9
+    need = 16 * IN if steep else 3 * FT
+    area, widths = 0.0, []
+    for x0, x1, pp in roof.sections():
+        a, b = max(x0, loft.x0), min(x1, loft.x1)
+        if b - a < 1.0:
+            continue
+        c = _clear_widths(pp, loft.top, loft.half, tl)
+        w = 2 * loft.half * sum(1 for v in c if v >= need - 1e-6) / len(c)
+        widths.append(w)
+        area += w * (b - a)
+    length = loft.x1 - loft.x0
+    w = min(widths) if widths else 0.0
+    src = f"{I.APPX}: AQ104.1 / BB104.1 / R327.2"
+    out = [Finding(INFO, f"Loft floor {area / 1e6:.2f} m2 ({area / (FT * FT):.0f} sq ft) where the ceiling is at "
+                   f"least {need:.0f} mm above it, {w:.0f} x {length:.0f} mm.", "loft area", src, I.APPX_STATUS)]
+    if area < LOFT_AREA - 1e-6:
+        out.append(Finding(WARN, f"Loft area {area / 1e6:.2f} m2 counted: the appendix asks for at least "
+                           f"35 sq ft ({LOFT_AREA / 1e6:.2f} m2).", "loft area", src, I.APPX_STATUS))
+    if min(w, length) < 5 * FT - 1e-6:
+        out.append(Finding(WARN, f"Loft {min(w, length):.0f} mm across where it counts: the appendix asks for at "
+                           f"least 5 ft (1524 mm) in every direction.", "loft area", src, I.APPX_STATUS))
+    if area >= 70 * FT * FT:
+        out.append(Finding(INFO, "Washington's version (WAC 51-51-0327, R327.2.1) also wants a sleeping loft "
+                           "of less than 70 sq ft.", "loft area",
+                           f"{I.APPX}: R327.2.1 (WA)", I.APPX_STATUS))
+    return out
 
 
 def build_part(pp):

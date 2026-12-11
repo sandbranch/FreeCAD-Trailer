@@ -79,7 +79,7 @@ def test_subfloor_joists_miss_crossmembers():
 def test_house_default_layout():
     cm = house_probe.house_chassis()
     lay = TH.build(TH.TinyHouseParams(), cm)
-    assert set(lay.parts) == set(TH.ROLES)
+    assert set(lay.parts) == set(TH.ROLES) - {"Floor upper", "Upper guard"}  # those only on a gooseneck
     top = dict(lay.stack)["Highest point above the road"]
     assert top <= 13.5 * 12 * IN, "inside the US 13'6\" envelope (Morrison p. 74)"
     assert abs(lay.floor_top - (0.5 + 3.5 * IN + 23 / 32 * IN)) < 1e-6

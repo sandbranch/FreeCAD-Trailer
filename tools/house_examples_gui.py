@@ -29,6 +29,10 @@ FT = 12 * IN
 TOW = {"TowKerbMass": 2700.0, "TowGrossMass": 4000.0, "TowMaxBraked": 6800.0, "TowMaxUnbraked": 750.0,
        "TowMaxNose": 680.0, "TowWidth": 2030.0, "TowLengthToBall": 5900.0}
 
+# A gooseneck asks for a truck with a bed hitch: example inputs again.
+TOW_GOOSE = dict(TOW, TowMaxNose=1800.0, TowMaxBraked=9000.0, TowGrossMass=5000.0, TowCabToPin=1400.0,
+                 TowBedRailHeight=1400.0)
+
 FITTING = [  # (catalogue key, fill %, where): where = "left", "right" or "loft"
     ("fridge_230v_97l", 0, "left"), ("hob_induction_2zone", 0, "left"),
     ("water_tank_100l", 100, "left"), ("lifepo4_12v_100ah", 0, "right"),
@@ -81,7 +85,51 @@ EXAMPLES = [
      "fit": [("fridge_230v_97l", 0, "left"), ("water_tank_100l", 100, "left"),
              ("lifepo4_12v_100ah", 0, "right"), ("toilet_composting", 0, "left"),
              ("mattress_foam_queen_10in", 0, "loft")]},
+    {"id": "house24dormer", "title": "24 ft gable with dormers, a ship's ladder and a fold-down porch",
+     "text": "Shed dormers on both sides over the rear loft raise its walls to 2.95 m, so the loft counts more "
+             "floor at sitting height. A ship's ladder (56 degrees, handrails both sides) climbs to it in the "
+             "middle of the guard. A porch folds down from the rear wall; for travel it stands folded against "
+             "the wall, where it counts in the length.",
+     "chassis": {"BoxLength": 24 * FT},
+     "house": {"Rise": 900, "DormerSide": "both", "DormerStart": 24 * FT - 3400, "DormerEnd": 24 * FT,
+               "DormerEave": 2950, "LoftAccessSide": "middle"},
+     "access": "Ship's ladder", "exterior": [("Porch", {"Length": 1800, "Width": 1200})],
+     "interior": [("Counter", "left", 1500, {"SinkWidth": 400, "SinkPosition": 200}, ["hob_induction_2zone"])],
+     "fit": [("fridge_230v_97l", 0, "right"), ("water_tank_100l", 100, "left"),
+             ("lifepo4_12v_100ah", 0, "right"), ("toilet_composting", 0, "right"),
+             ("mattress_foam_queen_10in", 0, "loft")]},
+    {"id": "house32goose", "title": "Gooseneck: a bedroom over the truck bed",
+     "text": "A 24 ft deck behind a gooseneck neck that reaches 2.7 m forward over the truck bed. The house "
+             "runs over the neck too: a raised floor 1.15 m up holds the bed, behind a guard, reached by "
+             "storage stairs. With under 6'8\" over it, the appendix counts that floor as a loft, and the check "
+             "finds the stairs' 6'2\" headroom running into the roof: under 13'6\" this bedroom is reached like "
+             "a loft. The axles sit for a 20 % pin weight; the check looks at the truck's bed rails and cab "
+             "as well.",
+     "chassis": {"BoxLength": 24 * FT, "DrawbarLength": 2400.0, "CouplingHeight": 1050.0, "AxleRating": 3175.0,
+                 "GrossRating": 6350.0, "CouplingRating": 2000.0, "Coupling": "Gooseneck", "NeckRise": 1150.0},
+     "tow": TOW_GOOSE, "nose": 0.20,
+     "house": {"LoftLength": 0, "LoftAccessSide": "left"},
+     "upper_access": "Stairs",
+     "interior": [("Counter", "left", 1800, {"SinkWidth": 400, "SinkPosition": 250}, ["hob_induction_2zone"]),
+                  ("Box", "right", 1400, {"Height": 450, "Width": 550}, [])],
+     "fit": [("fridge_230v_97l", 0, "right"), ("water_tank_100l", 100, "left"),
+             ("lifepo4_12v_100ah", 0, "right"), ("lifepo4_12v_100ah", 0, "right"),
+             ("toilet_composting", 0, "right"), ("mattress_foam_queen_10in", 0, "upper")]},
+    {"id": "house20deck", "title": "20 ft flat roof with a roof deck",
+     "text": "A shed roof with only 100 mm of fall carries a deck of larch boards on tapered sleepers, with a "
+             "36 in guard and balusters under 4 in apart. The guard folds flat onto the deck for travel; folded "
+             "it still adds to the height, so the walls are lower to stay under 13'6\".",
+     "chassis": {},
+     "house": {"RoofType": "Shed", "Rise": 100, "EaveHeight": 3030, "LoftAccessSide": "middle"},
+     "exterior": [("Roof deck", {"x": 700.0, "Length": 2400, "Width": 2000, "GapPosition": 200,
+                                 "GapWidth": 700})],
+     "fit": FITTING},
 ]
+
+# ONLY=id1,id2 rebuilds just those and keeps the others in houses.json.
+ONLY = [k for k in os.environ.get("ONLY", "").split(",") if k]
+if ONLY:
+    EXAMPLES = [ex for ex in EXAMPLES if ex["id"] in ONLY]
 
 try:
     import FreeCAD as App
@@ -103,7 +151,7 @@ try:
     from freecad.trailer import rules
     from freecad.trailer import tinyhouse as TH
 
-    def fit_out(doc, house, fit, access="Ladder", interior=()):
+    def fit_out(doc, house, fit, access="Ladder", interior=(), upper_access=None):
         """Place the loft's ladder or stairs in the guard's gap, interior
         parts and catalogue items along the walls, clear of the wheel
         wells, the door's swing and each other."""
@@ -112,7 +160,7 @@ try:
         hp = lay.params
         d, tl = hp.stud_depth, hp.lining
         inner = hp.width / 2 - d - tl
-        x0, x1 = d + tl + 30, lay.length - d - tl - 30
+        x0, x1 = max(d + tl, lay.upper) + 30, lay.length - d - tl - 30
         blocked = {"left": [], "right": []}
         if "Wheel well left" in lay.parts:
             w = lay.parts["Wheel well left"].params
@@ -132,6 +180,9 @@ try:
             side = TH.access_side(hp)
             if access == "Stairs":
                 run, wid = INT.StairParams(top=rise).run, 24 * IN
+            elif access == "Ship's ladder":
+                slp = INT.ShipsLadderParams(top=rise)
+                run, wid = slp.run, slp.width + 2 * slp.stringer[0]
             else:
                 lad = INT.LadderParams(top=rise, extension=300)
                 for angle in (75.0, 80.0):  # steeper when the foot would land on a wheel well
@@ -149,7 +200,7 @@ try:
             else:
                 xo, yaw, yo = lp.x1 + run, 180.0, ya + wid
                 span = (lp.x1, lp.x1 + run + 50)
-            if access != "Stairs":
+            if access == "Ladder":
                 xo += (40 if not hp.loft_at_front else -40) + (lad.rail[1] if not hp.loft_at_front else -lad.rail[1])
             values = {"Height": rise}
             if access == "Ladder":
@@ -170,6 +221,16 @@ try:
             for other in ("left", "right"):
                 if other != side:
                     blocked[other].append((lp.x0 - 400, lp.x0) if not hp.loft_at_front else (lp.x1, lp.x1 + 400))
+        if lay.upper > 0 and upper_access:  # storage stairs up to the raised floor, in its guard's gap
+            sp = INT.StairParams(top=lay.step)
+            wid = sp.width
+            side = TH.access_side(hp)
+            ya = {"left": -inner, "right": inner - wid, "middle": -wid / 2}[side]
+            objs.append(IF.make_fitting(doc, upper_access, (xf + lay.upper + sp.run, ya + wid, fz), yaw=180.0,
+                                        Height=lay.step))
+            for sd in blocked:
+                if sd == side or side == "middle":
+                    blocked[sd].append((lay.upper, lay.upper + (sp.run + 50 if sd == side else 400)))
         # Across the rear wall first (a bed), turned a quarter.
         for key, fill, where in fit:
             if where != "rear":
@@ -233,6 +294,8 @@ try:
                     continue
                 lp = loft.params
                 pos = (xf + (lp.x0 + lp.x1) / 2, 0.0, deck + lp.top)
+            elif where == "upper":  # on the gooseneck's raised floor, against the front wall
+                pos = (xf + d + tl + 30 + L / 2, 0.0, deck + lay.finish_top + lay.step)
             else:
                 gap = K.stove_clearance(None, True) + 5 if K.is_stove(it) else 15
                 x = spot(where, L + 2 * gap)
@@ -252,14 +315,36 @@ try:
             objs.append(obj)
         return objs
 
+    def exterior(doc, house, items):
+        """A porch folded against the rear wall, a roof deck on the roof."""
+        lay = HF.house_layout(house)
+        xf, deck = lay.origin
+        hp = lay.params
+        objs = []
+        for kind, values in items:
+            values = dict(values)
+            if kind == "Porch":
+                x_out = xf + lay.length + hp.wall_sheathing + hp.cladding
+                z = deck + lay.floor_top
+                objs.append(IF.make_fitting(doc, kind, (x_out, values["Length"] / 2, z), yaw=-90.0, Height=z,
+                                            **values))
+            else:
+                roof = lay.parts["Roof"].params
+                y0 = -values["Width"] / 2
+                x = values.pop("x")
+                objs.append(IF.make_fitting(doc, kind, (xf + x, y0, deck + roof.top(y0)), Slope=roof.slope,
+                                            **values))
+        return objs
+
     built = []
     for ex in EXAMPLES:
         doc = App.newDocument("Ex_" + ex["id"])
         values = dict(TH.CHASSIS_PRESET)
         values.update(ex["chassis"])
         grp, ch, ck = F.make_trailer(doc, profile="US-CA", **values)
-        for k, v in TOW.items():
+        for k, v in ex.get("tow", TOW).items():
             setattr(ck, k, v)
+        nose = ex.get("nose", 0.12)
         house, parts, ops = HF.make_house(ch, doc, **ex["house"])
         ck.Parts = [house] + parts
         ck.AlsoCheck = ["SE", "DE", "GB", "AU-NSW"]
@@ -270,24 +355,26 @@ try:
         # place the axle, put the door and the equipment clear of the
         # wells, and again until nothing moves into anything.
         for _round in range(4):
-            F.place_axle(ck, 0.12)
+            F.place_axle(ck, nose)
             doc.recompute()
             lay = HF.house_layout(house)
             fl = lay.parts["Floor"].params
             hp = lay.params
             front = hp.stud_depth + hp.lining + hp.loft_length if hp.loft_length and hp.loft_at_front else 0.0
-            dflt = TH.default_openings(lay.length, hp.width - 2 * hp.stud_depth, hp.eave, front,
-                                       [(fl.wells[0][0], fl.wells[0][1])] if fl.wells else [])
+            dflt = TH.default_openings(lay.length, hp.width - 2 * hp.stud_depth, hp.eave, max(front, lay.upper),
+                                       lay.well_spans, lay.step, lay.upper)
             door.Position = [o for o in dflt["Wall right"] if o.kind == "door"][0].u
             for e in eqs:
                 doc.removeObject(e.Name)
-            eqs = fit_out(doc, house, ex["fit"], ex.get("access", "Ladder"), ex.get("interior", ()))
+            eqs = fit_out(doc, house, ex["fit"], ex.get("access", "Ladder"), ex.get("interior", ()),
+                          ex.get("upper_access"))
+            eqs += exterior(doc, house, ex.get("exterior", ()))
             ck.Parts = [house] + parts + eqs
             doc.recompute()
-            F.place_axle(ck, 0.12)
+            F.place_axle(ck, nose)
             doc.recompute()
             clash = interference.check_lines(ck)
-            if clash == ["No solids overlap."] and "swing" not in ck.Report and "openings overlap" not in ck.Report \
+            if clash == ["No solids overlap."] and "door swing zone" not in ck.Report and "openings overlap" not in ck.Report \
                     and "stove clearance zone" not in ck.Report:
                 break
             log("round", _round, ex["id"], clash[:2])
@@ -320,11 +407,17 @@ try:
             "axle_load": max(a.design.axle_loads), "axles": int(ch.AxleCount), "axle_rating": ch.AxleRating,
             "length": a.design.length, "width": a.design.width, "height": a.design.height,
             "gross": ch.GrossRating, "groups": dict(a.groups), "components": comps,
-            "stack": house.StackUp, "findings": [[f.level, f.text, f.source] for f in hfind + pfind],
+            "stack": house.StackUp, "nose_target": nose * 100, "coupling": ch.Coupling,
+            "camp": bool(ex.get("exterior")), "findings": [[f.level, f.text, f.source] for f in hfind + pfind],
             "bill": HF.bill(parts), "clash": clash, "countries": rows, "report": ck.Report,
         })
         ex["doc"], ex["house"], ex["parts"], ex["ch"] = doc, house, parts, ch
+        ex["deploy"] = [e for e in eqs if getattr(e, "Kind", "") in ("Porch", "Roof deck")]
         log("built", ex["id"], f"{a.unladen.mass:.0f}", ck.Status, clash[0])
+    if ONLY and os.path.exists(os.path.join(OUT, "houses.json")):
+        old = json.load(open(os.path.join(OUT, "houses.json")))
+        new = {b["id"]: b for b in built}
+        built = [new.pop(o["id"], o) for o in old] + list(new.values())
     json.dump(built, open(os.path.join(OUT, "houses.json"), "w"), indent=1)
 except Exception:
     log(traceback.format_exc())
@@ -373,6 +466,15 @@ def shoot():
             for p in parts:
                 p.XRay = False
             doc.recompute()
+            if ex.get("deploy"):
+                for e in ex["deploy"]:
+                    e.Deployed = True
+                doc.recompute()
+                look((xc + 7400 * k, -7600 * k, 5600), (xc + 600 * k, 0, 1900))
+                save(view, f"{ex['id']}_camp.png")
+                for e in ex["deploy"]:
+                    e.Deployed = False
+                doc.recompute()
             view.setCameraType("Orthographic")
             view.viewFront()
             view.fitAll()

@@ -29,6 +29,8 @@ class TowVehicle:
     max_nose: float = 75.0  # kg, the car's rated coupling load
     width: float = 1800.0  # mm, body width (mirrors excluded)
     length_to_ball: float = 4600.0  # mm, front of the car to the ball centre
+    cab_to_pin: float = 0.0  # mm, gooseneck ball to the back of the cab; 0 = not given
+    bed_rail_height: float = 0.0  # mm above the road, the truck bed's side rails; 0 = not given
     label: str = "Tow vehicle"
 
 
@@ -55,6 +57,9 @@ class Design:
     coupling_to_axle: float  # mm, to the axle group centre
     rear_overhang: float  # mm, axle group centre to rear
     body_mass: float = 0.0  # kg, everything above the chassis (for securing)
+    coupling: str = "Ball"  # or "Gooseneck"
+    swing: float = 0.0  # mm, gooseneck: the farthest point at or ahead of the pin from the pin, in plan
+    neck_underside: float = 0.0  # mm above the road, gooseneck: under the neck frame
 
 
 @dataclass
@@ -200,6 +205,9 @@ def check_rule(rule, d, tow):
             lim = min(lim, rule["max_kg"])
         add(FAIL if d.nose_laden > lim else OK,
             f"Nose load {_kg(d.nose_laden)}: legal maximum {_kg(lim)}. {text}".strip())
+    elif kind == "nose_guidance" and d.coupling == "Gooseneck":
+        add(INFO, "The profile's nose load guidance is for ball couplings; a gooseneck's pin weight is checked "
+                  "separately.")
     elif kind == "nose_guidance":
         f = d.nose_laden / d.laden_mass if d.laden_mass else 0.0
         lo, hi = rule["min_fraction"], rule["max_fraction"]
@@ -258,6 +266,8 @@ def general_checks(d, tow):
     out.append(Finding(FAIL if d.nose_laden > lim else OK,
                        f"Nose load {_kg(d.nose_laden)}: coupling rated {_kg(d.coupling_rating)}, car "
                        f"rated {_kg(tow.max_nose)}.", "nose_rating", src))
+    if d.coupling == "Gooseneck":
+        out += gooseneck_checks(d, tow)
     cap = tow.max_unbraked if d.brakes == "None" else tow.max_braked
     out.append(Finding(FAIL if d.gross_rating > cap else OK,
                        f"Trailer {_kg(d.gross_rating)}: the car may tow {_kg(cap)} "
@@ -267,6 +277,36 @@ def general_checks(d, tow):
         diff = abs(d.right - d.left) / total * 100
         out.append(Finding(INFO, f"Side balance: left {_kg(d.left)}, right {_kg(d.right)} "
                                  f"({diff:.1f} % difference).", "side", "mass model"))
+    return out
+
+
+#: Gooseneck and fifth-wheel pin weight, share of the trailer's weight.
+PIN_SHARE = (0.15, 0.25)
+PIN_SRC = ("etrailer.com expert answer, https://www.etrailer.com/question-851939.html (read 2026-12-11): "
+           "pin weight 15 to 25 % of the trailer's GVWR")
+RAIL_CLEAR = 6 * 25.4
+RAIL_SRC = ("etrailer.com expert answer, https://www.etrailer.com/question-765928.html (read 2026-12-11): "
+            "6 in between the bed rails and the trailer's nose")
+
+
+def gooseneck_checks(d, tow):
+    """Pin weight share, the neck over the bed rails, the swing past the cab."""
+    out = []
+    f = d.nose_laden / d.laden_mass if d.laden_mass else 0.0
+    lo, hi = PIN_SHARE
+    out.append(Finding(OK if lo <= f <= hi else WARN,
+                       f"Pin weight {f * 100:.1f} % of the laden mass: guidance {lo * 100:.0f} to {hi * 100:.0f} % "
+                       f"for goosenecks.", "pin_share", PIN_SRC, "retailer guidance"))
+    if tow.bed_rail_height > 0 and d.neck_underside > 0:
+        gap = d.neck_underside - tow.bed_rail_height
+        out.append(Finding(OK if gap >= RAIL_CLEAR else WARN,
+                           f"Neck {gap:.0f} mm over the truck's bed rails; about 6 in (152 mm) advised, more when "
+                           f"the road or the hitch tilts.", "bed_rails", RAIL_SRC, "retailer guidance"))
+    if tow.cab_to_pin > 0 and d.swing > 0:
+        out.append(Finding(OK if d.swing < tow.cab_to_pin else WARN,
+                           f"In a sharp turn the trailer's front corners swing {d.swing:.0f} mm from the pin; the "
+                           f"cab is {tow.cab_to_pin:.0f} mm from it.", "cab_swing", "geometry (a 90 degree turn)",
+                           "computed"))
     return out
 
 

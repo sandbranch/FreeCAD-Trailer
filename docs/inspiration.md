@@ -15,14 +15,14 @@ What recurs, and where it stands in the workbench:
 | Gambrel (barn) roof | steep lower slopes, flat upper ones; wider loft | **Gambrel** roof kind (knee position and knee height as properties) |
 | Arched and curved roofs | barrel roofs, wagon-style houses, curved ribs laminated or cut from plywood | **Arched** roof kind (circle through the eaves, ribs in straight segments) |
 | Wavy and swept roofs, flared walls | wagons with outward-leaning walls, roofs that sweep up over a door | not modelled (walls are vertical) |
-| A-frame cabins | a whole folder of them, a few on trailers | not yet: a gable roof down to the floor with no side walls |
-| Dormers | gable or shed dormers to lift loft headroom | not yet |
-| Rooftop deck with railing and ladder | flat or low roofs used as decks | not yet; needs a travel state (railing folded) for the height check |
-| Fold-down porch or deck | a wall panel or deck that folds down at camp, up for the road | not yet; fits the travel and camp states (B10) |
+| A-frame cabins | a whole folder of them, a few on trailers | not here: David has them in the Mortise workbench (2026-12-11) |
+| Dormers | gable or shed dormers to lift loft headroom | **shed dormers** on a gable, one or both sides, any span (raised side wall, cheeks, dormer roof from the ridge); gable dormers not yet |
+| Rooftop deck with railing and ladder | flat or low roofs used as decks | **Roof deck** part: sleepers on the roof's slope, balustrade guard that folds flat for travel (counted in the height); the outside ladder not yet |
+| Fold-down porch or deck | a wall panel or deck that folds down at camp, up for the road | **Porch** part: folds against a wall for travel (counted in the size), legs fold into its frame |
 | Porch at the hitch end, cut-out corner porch | a covered porch inside the box or on the drawbar | not yet |
-| Gooseneck and fifth wheel houses | bedroom over the neck with standing height | step 6 (couplings) |
+| Gooseneck and fifth wheel houses | bedroom over the neck with standing height | **Gooseneck** coupling on the chassis (neck frame, tube, pin weight, bed rails, cab swing); the house runs over the neck on a raised floor with its guard; fifth wheel not yet |
 | Storage stairs | stairs built from stacked boxes with drawers and cupboards | **Stairs** part (plywood boxes, landing platform option, code checks, headroom zone) |
-| Ladders, ship's ladders | rail ladders hooked on the loft edge, steep stairs | **Ladder** part (angle, rungs, checks); ship's ladder not yet |
+| Ladders, ship's ladders | rail ladders hooked on the loft edge, steep stairs | **Ladder** and **Ship's ladder** parts (angle, rungs or treads, handrails, checks) |
 | Loft guard rails | low rails or nets along the loft's open side | **loft guard** (posts and a top rail, gap for the access) |
 | Galley counters | butcher block worktops, open shelves, drawer fridges | **Counter** part (carcass, worktop, sink cut-out, appliance gap) |
 | Benches, platform beds, dinettes | seats with storage, raised beds with drawers, pull-out beds | **Box** part (bench, bed platform) |

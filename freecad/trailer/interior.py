@@ -9,6 +9,9 @@ Each part builds a PartModel in its own frame and is placed by the user
   `top`, the loft floor. Each step is a plywood box (storage stairs).
 - Ladder: the foot of its back face at the origin, leaning along +x; the
   back face meets the loft floor's edge at (run, top).
+- Ship's ladder: the front of the stringers' feet at the origin, climbing
+  along +x to the loft edge at x = run; y from 0 (outside of the left
+  stringer) to width + 2 stringers.
 - Counter: x along the run from 0 to length, y from the front (0) to the
   wall (depth), z from the floor.
 - Box: x 0..length, y 0..depth, z 0..height.
@@ -36,9 +39,13 @@ MORRISON = "Idiot's Guides: Tiny House (Morrison, 2017)"
 
 STAIRS = "Stairs"
 LADDER = "Ladder"
+SHIPS_LADDER = "Ship's ladder"
 COUNTER = "Counter"
 BOX = "Box"
-KINDS = [STAIRS, LADDER, COUNTER, BOX]
+KINDS = [STAIRS, LADDER, SHIPS_LADDER, COUNTER, BOX]
+SHIP_SRC = ("IRC R311.7.12 ship's ladders (2018, New Jersey adoption, read in a summary) and California "
+            "Residential Code R318.7.13 (2025, read verbatim); the appendix (AQ104.2.4 / BB104.2.4 / "
+            "R327.3.4) points to them for lofts")
 
 
 def _code(level, text, rule, section):
@@ -250,6 +257,106 @@ def build_ladder(p):
     return m
 
 
+# ------------------------------------------------------------------ ship's ladder
+
+
+@dataclass
+class ShipsLadderParams:
+    top: float = 2100.0  # floor to the loft floor
+    angle: float = 56.0  # nosing line from the floor (no code limit; 5 in treads need 62 degrees or less at 9.5 in risers, less at lower risers)
+    width: float = 22 * IN  # clear between the stringers (at least 20 in)
+    riser: float = 9 * IN  # target; the real one divides `top` evenly (at most 9.5 in)
+    tread: float = 9.25 * IN  # tread board depth, front to back: going plus nosing (at least 8.5 in)
+    tread_thickness: float = 1 * IN
+    stringer: tuple = (1.5 * IN, 11.25 * IN)  # 2 x 12
+    above: float = 1 * IN  # stringer's top edge above the nosing line
+    handrail: float = 34 * IN  # rail top above the nosing line (estimate: not checked)
+    rail: float = 1.5 * IN  # square handrail and posts
+    material: str = "hardwood"
+    name: str = "Ship's ladder"
+
+    def steps(self):
+        """(risers, riser height, going): the treads divide `top` evenly."""
+        n = max(2, math.ceil(self.top / self.riser - 1e-9))
+        r = self.top / n
+        return n, r, r / math.tan(math.radians(self.angle))
+
+    @property
+    def lead(self):
+        """Stringer foot ahead of the first nosing."""
+        _n, r, _g = self.steps()
+        return (r + self.above) / math.tan(math.radians(self.angle))
+
+    @property
+    def run(self):
+        n, _r, g = self.steps()
+        return self.lead + (n - 1) * g
+
+
+def build_ships_ladder(p):
+    m = PartModel(p.name)
+    n, r, g = p.steps()
+    t = math.tan(math.radians(p.angle))
+    st, sd = p.stringer
+    dv = sd / math.cos(math.radians(p.angle))  # stringer depth, measured plumb
+    x0, run = p.lead, p.run  # first nosing, loft edge
+
+    def nose(x):  # nosing line: through the first nosing (x0, r) and the loft edge (run, top)
+        return r + (x - x0) * t
+
+    up = [(-10.0, nose(-10.0) + p.above), (run, nose(run) + p.above)]
+    lo = [(run, nose(run) + p.above - dv), (-10.0, nose(-10.0) + p.above - dv)]
+    stringer = G.clip_rect(up + lo, x0=0.0, x1=run, z0=0.0)
+    ys = [(0.0, "left"), (st + p.width, "right")]
+    for y0, side in ys:
+        m.pieces.append(Piece(f"Stringer {side}", "ladder", p.material, stringer, y0, y0 + st))
+    m.timber += [Timber(p.stringer, G.length([(0.0, 0.0), (run, p.top)]) + sd, p.material,
+                        f"{p.name}: stringer")] * 2
+    for k in range(1, n):
+        xn = x0 + (k - 1) * g
+        z = k * r
+        m.pieces.append(Piece(f"Tread {k}", "ladder", p.material,
+                              G.rect(xn, z - p.tread_thickness, min(xn + p.tread, run), z), st, st + p.width))
+    # Handrails over each stringer, on a post at the bottom and the top.
+    ps = p.rail
+    for y0, side in ys:
+        ya = y0 + (st - ps) / 2
+        xa, xb = x0, run - ps
+        rail = [(xa, nose(xa) + p.handrail - ps), (run, nose(run) + p.handrail - ps),
+                (run, nose(run) + p.handrail), (xa, nose(xa) + p.handrail)]
+        m.pieces.append(Piece(f"Handrail {side}", "ladder", p.material, rail, ya, ya + ps))
+        for xp, where in ((xa, "bottom"), (xb, "top")):
+            z0 = nose(xp + ps) + p.above
+            z1 = nose(xp) + p.handrail - ps
+            if z1 - z0 > 1:
+                m.pieces.append(Piece(f"Handrail post {side} {where}", "ladder", p.material,
+                                      G.rect(xp, z0, xp + ps, z1), ya, ya + ps))
+    sec = "R311.7.12 / CA R318.7.13"
+    if p.width < 20 * IN - 1e-6:
+        m.findings.append(Finding(WARN, f"{p.name}: {p.width:.0f} mm clear between the stringers; a ship's ladder "
+                                  f"to a loft needs at least 20 in (508 mm) at and below the handrails.",
+                                  "ship's ladder width", f"{APPX}: AQ104.2.4 / BB104.2.4 / R327.3.4", APPX_STATUS))
+    if r > 9.5 * IN + 1e-6:
+        m.findings.append(Finding(WARN, f"{p.name}: risers {r:.0f} mm; at most 9 1/2 in (241 mm).",
+                                  "ship's ladder risers", f"{SHIP_SRC}: {sec}", APPX_STATUS))
+    if g < 5 * IN - 1e-6:
+        m.findings.append(Finding(WARN, f"{p.name}: treads {g:.0f} mm deep nosing to nosing at {p.angle:.0f} "
+                                  f"degrees; at least 5 in (127 mm). Lower the angle.", "ship's ladder treads",
+                                  f"{SHIP_SRC}: {sec}", APPX_STATUS))
+    if p.tread < 8.5 * IN - 1e-6:
+        m.findings.append(Finding(WARN, f"{p.name}: tread boards {p.tread:.0f} mm deep; the depth plus the nosing "
+                                  f"needs at least 8 1/2 in (216 mm).", "ship's ladder treads",
+                                  f"{SHIP_SRC}: {sec}", APPX_STATUS))
+    if (n - 2) * g + p.tread > run - x0 + 1e-6:
+        m.findings.append(Finding(INFO, f"{p.name}: the top tread is cut back to the loft edge.", "ship's ladder"))
+    m.findings.append(Finding(INFO, f"{p.name}: {n} risers of {r:.0f} mm, treads {g:.0f} mm nosing to nosing, "
+                              f"{run:.0f} mm of floor. Handrails on both sides (required); their height "
+                              f"({p.handrail:.0f} mm above the nosings) is not checked here. California allows a "
+                              f"ship's ladder as the way to a loft of 200 sq ft or less that is not the only way "
+                              f"to a kitchen or bathroom.", "ship's ladder", f"{SHIP_SRC}: {sec}", APPX_STATUS))
+    return m
+
+
 # ------------------------------------------------------------------ counter
 
 
@@ -345,7 +452,8 @@ def build_box(p):
 
 # ------------------------------------------------------------------ dispatch
 
-PARAMS = {STAIRS: StairParams, LADDER: LadderParams, COUNTER: CounterParams, BOX: BoxParams}
+PARAMS = {STAIRS: StairParams, LADDER: LadderParams, SHIPS_LADDER: ShipsLadderParams, COUNTER: CounterParams,
+          BOX: BoxParams}
 
 
 def build(p):
@@ -353,6 +461,8 @@ def build(p):
         return build_stairs(p)
     if isinstance(p, LadderParams):
         return build_ladder(p)
+    if isinstance(p, ShipsLadderParams):
+        return build_ships_ladder(p)
     if isinstance(p, CounterParams):
         return build_counter(p)
     if isinstance(p, BoxParams):

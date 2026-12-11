@@ -70,7 +70,10 @@ CHASSIS_PROPS = [
     ("WheelWidth", "wheel_width", "Length", "Axles", "Tyre width"),
     ("WheelsOutside", "wheels_outside", "Bool", "Axles", "Wheels outside the frame (fenders)"),
     ("WheelClearance", "wheel_clearance", "Length", "Axles", "Frame side to tyre, wheels outside"),
-    ("CouplingHeight", "coupling_height", "Length", "Coupling", "Ball centre above the road"),
+    ("CouplingHeight", "coupling_height", "Length", "Coupling", "Ball centre above the road (gooseneck: the "
+                                                                "ball in the truck bed)"),
+    ("NeckAhead", "neck_ahead", "Length", "Coupling", "Gooseneck: upper deck ahead of the pin"),
+    ("NeckRise", "neck_rise", "Length", "Coupling", "Gooseneck: upper deck frame above the main frame"),
     ("FittingsMass", "fittings_mass", "Float", "Coupling",
      "Coupling head, jockey wheel, lights, kg (estimate until replaced)"),
     ("CouplingRating", "coupling_rating", "Float", "Coupling", "Trailer coupling's rated vertical load, kg"),
@@ -92,6 +95,7 @@ def chassis_params(obj):
             v = float(v)
         setattr(p, field, v)
     p.drawbar_style = obj.DrawbarStyle
+    p.coupling = getattr(obj, "Coupling", C.BALL)
     p.brakes = obj.Brakes
     p.frame_material = obj.FrameMaterial
     return p
@@ -128,6 +132,9 @@ def chassis_shapes(model):
         out[f"Axle {k + 1}"] = Part.makeBox(beam, 2 * half, beam,
                                             App.Vector(x - beam / 2, -half, p.wheel_diameter / 2 - beam / 2))
     zc = p.frame_top - p.section_height / 2
+    if p.gooseneck:  # the coupler socket at the foot of the tube
+        out["Coupling"] = Part.makeCylinder(45, 90, App.Vector(0, 0, p.coupling_height - 20))
+        return out
     head = Part.makeBox(300, 90, 70, App.Vector(-60, -45, p.coupling_height - 35))
     if abs(zc - p.coupling_height) > 1:
         lo, hi = sorted((zc, p.coupling_height))
@@ -151,6 +158,12 @@ class TrailerChassis:
             obj.addProperty("App::PropertyEnumeration", "DrawbarStyle", "Frame", "Drawbar shape")
             obj.DrawbarStyle = C.DRAWBAR_STYLES
             obj.DrawbarStyle = d.drawbar_style
+        if "Coupling" not in obj.PropertiesList:
+            obj.addProperty("App::PropertyEnumeration", "Coupling", "Coupling",
+                            "Ball (bumper pull, drawbar) or gooseneck (a raised neck over the truck bed; "
+                            "DrawbarLength is then the pin to the box front)")
+            obj.Coupling = C.COUPLINGS
+            obj.Coupling = d.coupling
         if "FrameMaterial" not in obj.PropertiesList:
             obj.addProperty("App::PropertyEnumeration", "FrameMaterial", "Frame", "Frame material")
             obj.FrameMaterial = ["steel", "aluminium"]
@@ -336,6 +349,8 @@ TOW_PROPS = [
     ("TowMaxNose", "max_nose", "Rated coupling (nose) load, kg"),
     ("TowWidth", "width", "Body width, mm"),
     ("TowLengthToBall", "length_to_ball", "Front of the car to the ball centre, mm"),
+    ("TowCabToPin", "cab_to_pin", "Gooseneck: ball to the back of the cab, mm; 0 = not checked"),
+    ("TowBedRailHeight", "bed_rail_height", "Gooseneck: truck bed rails above the road, mm; 0 = not checked"),
 ]
 
 

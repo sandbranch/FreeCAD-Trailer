@@ -368,10 +368,56 @@ no overlaps, ladder, counter, bench and shielded stove clear; the
 unshielded stove's zone finds the walls; stairs found on the wheel well
 and their headroom zone in the ceiling; bill with interior parts.
 
-**Next:** step 4 (lifting roof, B1), A-frame and dormers, rooftop deck and
-fold-down porch (travel and camp states), ship's ladder, ceiling height
-and loft area checks (AQ103, AQ104.1), deck boards, then a box caravan from
-the same parts (stud or sandwich walls on a narrower chassis).
+### Dormers, decks, porch, ship's ladder, gooseneck (v0.5, 2026-12-11)
+
+David (2026-12-11): skip A-frames (done in the Mortise workbench); do
+dormers, rooftop decks, fold-down porches, gooseneck trailers, ship's
+ladders and the appendix's ceiling height and loft area checks.
+
+- **Dormers.** RoofParams.dormers [(side, x0, x1, eave)] on gable roofs;
+  sections() splits the roof along x, each section with its own profile
+  (the dormer side from the ridge to the raised wall). Rafters, ridge,
+  foam, sheathing, roofing and ceiling are built per section; framed
+  cheeks (sheathing, studs, foam, lining) close each step. The side wall's
+  top line steps up under the dormer (stable sort keeps vertical steps);
+  end walls follow the section at their end. House object: DormerSide,
+  DormerStart, DormerEnd, DormerEave.
+- **Ceiling and loft area** (AQ103.1, AQ104.1): lowest ceiling and share of
+  the floor with 6'8"; 6'4" under the loft (kitchen or bath only); loft
+  area and size counted per section where the ceiling is 3 ft up (16 in
+  under a 6:12 gable).
+- **Ship's ladder** (interior.py), **porch and roof deck** (exterior.py),
+  all kinds of the Fitting object (command "Fitted part"). Porch and roof
+  deck have Deployed; mass_items and extent always use the folded state.
+- **Gooseneck** (chassis Coupling): neck rails, risers ahead of the box,
+  crossmembers (one over the pin), the tube; rules.gooseneck_checks (pin
+  share 15 to 25 %, bed rails, cab swing); the profile's ball nose
+  guidance is set aside. The house's front moves to the neck front; a
+  "Floor upper" on the neck, walls notched over it, front wall raised, an
+  "Upper guard" when the step is over 30 in, side windows raised over it.
+- Sources added to docs/interior-sources.md (IRC R311.7.12, R312.1, R301.5
+  via NJ summary and CA verbatim; gooseneck from etrailer expert answers
+  and Tiny Home Builders: no truck maker guide was reached).
+
+**What the checks taught (v0.5):** a wall notch starting at u = 0 made an
+outline that folded back on itself (FreeCAD found the invalid solids, the
+pure Python probe did not): fixed in wall_outline. The default side
+windows fell into a gooseneck's raised floor: now a FAIL check ("opening
+over a notch") and the defaults move them. A ship's ladder's handrails ran
+into a flat roof over a 2.3 m eave: the interference check caught it. A
+folded roof deck guard adds about 200 mm to the height, so a deck house
+needs lower walls.
+
+**Verification (v0.5):** pytest 92 passed (tests/test_v05.py: dormers, ceiling,
+loft area, ship's ladder, porch, roof deck, gooseneck frame, checks and
+house, wall outline). FreeCAD headless: gooseneck house with dormer and
+porch (folded and down) and a flat-roof house with roof deck (folded and
+up) and ship's ladder: every solid valid and equal to its piece, no
+overlaps, the check keeps folded states.
+
+**Next:** step 4 (lifting roof, B1), gable dormers, fifth wheel, alternating
+tread device, an outside ladder to a roof deck, deck boards, then a box
+caravan from the same parts (stud or sandwich walls on a narrower chassis).
 
 ## Conventions
 

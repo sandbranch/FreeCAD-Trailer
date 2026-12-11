@@ -425,10 +425,11 @@ class EquipmentCommand:
 
 class FittingCommand:
     def GetResources(self):
-        return {"Pixmap": ICON, "MenuText": "Interior part",
-                "ToolTip": "Storage stairs, a loft ladder, a counter run or a storage box (bench, bed "
-                "platform). Stairs and ladders are checked against the IRC tiny house appendix; the stairs' "
-                "headroom is a clearance zone. Place it with its Placement"}
+        return {"Pixmap": ICON, "MenuText": "Fitted part",
+                "ToolTip": "Storage stairs, a loft ladder, a ship's ladder, a counter run, a storage box (bench, "
+                "bed platform), a fold-down porch or a rooftop deck. Stairs and ladders are checked against the "
+                "IRC tiny house appendix, guards against R312; the stairs' headroom is a clearance zone. Porch "
+                "and roof deck fold for travel (Deployed shows them down). Place it with its Placement"}
 
     def IsActive(self):
         return _check() is not None
@@ -437,17 +438,17 @@ class FittingCommand:
         from PySide import QtGui
         from . import interior as I
         from . import interior_feature as IF
-        kind, ok = QtGui.QInputDialog.getItem(Gui.getMainWindow(), "Interior part", "Kind:", I.KINDS, 0, False)
+        kind, ok = QtGui.QInputDialog.getItem(Gui.getMainWindow(), "Fitted part", "Kind:", IF.KINDS, 0, False)
         if not ok:
             return
         ck = _check()
         ch = ck.Chassis
         doc = ck.Document
-        doc.openTransaction("Interior part")
+        doc.openTransaction("Fitted part")
         pos = (ch.DrawbarLength.Value + ch.BoxLength.Value / 2, 0.0, ch.FrameTop.Value + 150.0)
         house = _house()
         values = {}
-        if house is not None and kind in (I.STAIRS, I.LADDER):
+        if house is not None and kind in (I.STAIRS, I.LADDER, I.SHIPS_LADDER):
             from . import house_feature as HF
             lay = HF.house_layout(house)
             loft = lay.parts.get("Loft")

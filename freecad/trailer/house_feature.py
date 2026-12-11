@@ -71,6 +71,9 @@ HOUSE_PROPS = [
     ("LoftGuard", "loft_guard", "Distance", "Loft",
      "Guard rail height on the loft's open side; negative = the least the IRC tiny house appendix asks; 0 = none"),
     ("LoftAccess", "loft_access", "Length", "Loft", "Gap in the guard for the stairs or ladder; 0 = none"),
+    ("DormerStart", "dormer_start", "Length", "Dormer", "Shed dormer (gable roofs) from here along the house"),
+    ("DormerEnd", "dormer_end", "Length", "Dormer", "... to here (the house length: through the end wall)"),
+    ("DormerEave", "dormer_eave", "Length", "Dormer", "Raised side wall's height above the subfloor"),
 ]
 HOUSE_ENUMS = [
     ("RoofType", "roof", H.ROOFS, "Roof",
@@ -78,6 +81,8 @@ HOUSE_ENUMS = [
      "Arched: a circle through the eaves"),
     ("LoftAccessSide", "loft_access_side", ["auto", "left", "right", "middle"], "Loft",
      "Where the guard's gap is; auto: a shed roof's high side, else left"),
+    ("DormerSide", "dormer_side", ["none", "left", "right", "both"], "Dormer",
+     "Shed dormer on a gable roof: from the ridge down to a raised side wall"),
     ("CladdingMaterial", "cladding_material", ["cedar", "larch", "spruce", "pine"], "Materials", "Siding"),
     ("LiningMaterial", "lining_material", ["pine", "spruce", "spruce_plywood", "birch_plywood"], "Materials",
      "Wall and ceiling lining"),
@@ -99,7 +104,8 @@ COLOURS = {
     "roofing": (0.35, 0.38, 0.42), "floor finish": (0.7, 0.5, 0.3), "windows": (0.55, 0.75, 0.9), "doors": (0.35, 0.22, 0.14),
     "wheel wells": (0.75, 0.65, 0.5), "loft": (0.8, 0.62, 0.4), "loft guard": (0.45, 0.3, 0.18),
     "stairs": (0.82, 0.68, 0.48), "ladder": (0.45, 0.3, 0.18), "kitchen": (0.9, 0.88, 0.82),
-    "furniture": (0.78, 0.7, 0.55),
+    "furniture": (0.78, 0.7, 0.55), "porch deck": (0.62, 0.45, 0.3), "porch frame": (0.5, 0.36, 0.22),
+    "roof deck": (0.62, 0.45, 0.3), "roof deck guard": (0.45, 0.3, 0.18),
 }
 SEE_THROUGH = ("cladding", "sheathing", "lining", "roofing", "roof", "insulation")
 
@@ -476,9 +482,10 @@ def make_house(chassis_obj, doc=None, openings=True, **values):
     parts, ops = [], []
     hp = lay.params
     front = hp.stud_depth + hp.lining + hp.loft_length if hp.loft_length > 0 and hp.loft_at_front else 0.0
-    wells = [(lay.parts["Floor"].params.wells[0][0], lay.parts["Floor"].params.wells[0][1])] \
-        if lay.parts["Floor"].params.wells else []
-    defaults = TH.default_openings(lay.length, hp.width - 2 * hp.stud_depth, hp.eave, front, wells) \
+    front = max(front, lay.upper)
+    wells = lay.well_spans
+    defaults = TH.default_openings(lay.length, hp.width - 2 * hp.stud_depth, hp.eave, front, wells, lay.step,
+                                   lay.upper) \
         if openings else {}
     for role in TH.ROLES:
         if role not in lay.parts:

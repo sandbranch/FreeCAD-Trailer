@@ -6,8 +6,9 @@ the body on it, and checks the design as you work: total mass against the
 licence and brake limits, axle position and nose load from the centre of
 gravity, side-to-side balance, and the size limits of your country.
 
-Version 0.4: the trailer core, the teardrop body, the stud-framed tiny house
-and interior parts.
+Version 0.5: the trailer core (ball or gooseneck coupling), the teardrop
+body, the stud-framed tiny house with dormers, and fitted parts inside and
+out.
 
 **Trailer core.** A chassis (frame of rectangular hollow sections, A-frame or
 single drawbar, one to three axles, wheels, coupling), point masses for
@@ -17,7 +18,11 @@ gravity laden and unladen, the nose and axle loads, and tests the design
 against the rules of a country: Sweden, Germany, Great Britain, New South
 Wales and California so far. Pick the country when you start; add more
 under AlsoCheck for a trailer that will travel. "Place axle for nose load"
-moves the axle to give the nose load you ask for.
+moves the axle to give the nose load you ask for. With a gooseneck
+coupling the drawbar becomes a raised neck over the truck bed (rails,
+risers, the pin's tube); the check then looks at the pin weight share (15
+to 25 %), the neck's clearance over the truck's bed rails and the swing of
+the trailer's front corners past the cab.
 
 **Teardrop body.** One object on the chassis, built from a side profile: a
 smooth curve through points you can move (or a sketch you draw). From it
@@ -48,23 +53,34 @@ sheathing run down over the floor edge, cladding, lining), a gable or shed
 roof (rafters over the studs, ridge, foam, sheathing, steel roofing,
 ceiling) and a loft. A TinyHouse object holds the shared choices (size,
 roof, wall build-up, loft) so the corners and eaves always meet. The roof
-can be a gable, a shed, a gambrel (barn) or an arch; the loft gets a guard
-rail on its open side with a gap for the stairs or ladder. Doors
+can be a gable, a shed, a gambrel (barn) or an arch, and a gable can take
+shed dormers on either side (the side wall raised under them, framed
+cheeks, the dormer roof from the ridge); the loft gets a guard rail on its
+open side with a gap for the stairs or ladder. On a gooseneck the house
+runs over the neck: a raised floor with its own guard, the walls notched
+over it. Doors
 and windows are their own objects listed on each wall. "Stud wall" makes a
 lone wall for anything else. The house checks the height stack-up and loft
 headroom, the room under the loft and the loft escape window (Morrison), a
 door over a wheel well, door width, joists over crossmembers (Louche) and
-the mass per metre against Morrison's rule of thumb, and the loft guard's
-height against the US tiny house appendix to the IRC.
+the mass per metre against Morrison's rule of thumb, and against the US
+tiny house appendix to the IRC: the loft guard's height, ceiling heights
+(6'8" in the room, 6'4" for a kitchen or bath under the loft), and the loft's
+area and size counted only where its ceiling is high enough.
 
-**Interior parts.** "Interior part" adds storage stairs (plywood boxes,
-with a landing platform as an option), a loft ladder, a galley counter
-(carcass, butcher block worktop, sink cut-out, a gap for the fridge) or a
-storage box (bench, bed platform). Stairs and ladders are checked against
-the IRC tiny house appendix (width, risers and treads, rung spacing,
-angle; sources in [docs/interior-sources.md](docs/interior-sources.md)),
-and the stairs carry their 6'2" headroom as a clearance zone that the
-check tests against every other solid.
+**Fitted parts.** "Fitted part" adds storage stairs (plywood boxes, with a
+landing platform as an option), a loft ladder, a ship's ladder (stringers,
+treads, handrails both sides), a galley counter (carcass, butcher block
+worktop, sink cut-out, a gap for the fridge), a storage box (bench, bed
+platform), and outside a fold-down porch or a roof deck with a guard that
+folds flat. Stairs and ladders are checked against the IRC tiny house
+appendix and R311.7.12 (width, risers and treads, rung spacing, angle),
+porch and roof deck against the guard rules of R312.1 (sources in
+[docs/interior-sources.md](docs/interior-sources.md)). The stairs carry
+their 6'2" headroom as a clearance zone that the check tests against every
+other solid. Porch and roof deck show their camp state with Deployed; the
+checks always count them folded, so a folded porch counts in the width or
+length and a folded guard in the height.
 
 **Equipment.** A catalogue of 50 real products with sourced masses and
 sizes (batteries, fridges, water tanks, gas cylinders, solar panels,

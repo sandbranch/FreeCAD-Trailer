@@ -2,7 +2,9 @@
 
 A chassis is a rectangular box frame (two side rails, crossmembers) with a
 drawbar to the coupling: an A-frame (two members meeting at the coupling) or
-a single centre beam. Members are rectangular hollow sections. Everything
+a single centre beam. Or, with a gooseneck coupling, a raised neck frame
+over the truck bed: an upper deck from just ahead of the pin to the box
+front, standing on risers at the box front, the pin's tube under it. Members are rectangular hollow sections. Everything
 here is geometry and mass in numbers; features.py turns it into solids.
 
 Default sizes are the teardrop book's 5 x 8 ft frame with a 4 ft tongue
@@ -20,6 +22,9 @@ from .massmodel import MassItem, UNLADEN
 DRAWBAR_A = "A-frame"
 DRAWBAR_SINGLE = "Single beam"
 DRAWBAR_STYLES = [DRAWBAR_A, DRAWBAR_SINGLE]
+BALL = "Ball"
+GOOSENECK = "Gooseneck"
+COUPLINGS = [BALL, GOOSENECK]
 
 FT = 304.8
 
@@ -50,6 +55,18 @@ class ChassisParams:
     gross_rating: float = 750.0  # kg, the trailer's rated maximum mass (plate)
     coupling_rating: float = 100.0  # kg, the trailer coupling's rated vertical load
     brakes: str = "None"  # "None", "Overrun", "Electric"
+    coupling: str = BALL  # or GOOSENECK: drawbar_length is then the pin to the box front
+    neck_ahead: float = 300.0  # gooseneck: upper deck ahead of the pin (estimate)
+    neck_rise: float = 1100.0  # gooseneck: upper deck frame top above the main frame top (estimate)
+
+    @property
+    def gooseneck(self):
+        return self.coupling == GOOSENECK
+
+    @property
+    def neck_top(self):
+        """Gooseneck: top of the upper deck's frame above the road."""
+        return self.frame_top + self.neck_rise
 
 
 @dataclass
@@ -152,7 +169,30 @@ def build(p):
     for k in range(gaps + 1):
         x = x0 + (x1 - x0) * k / gaps
         members.append(Member(f"Crossmember {k + 1}", (x, -inner / 2, zc), (x, inner / 2, zc), h, w, t))
-    if p.drawbar_style == DRAWBAR_SINGLE:
+    if p.gooseneck:
+        # Neck: rails from ahead of the pin to the box front, on risers
+        # standing on the main rails; crossmembers, one over the pin.
+        zn = zc + p.neck_rise
+        xa = -p.neck_ahead
+        for sd, nm in ((-1, "left"), (1, "right")):
+            members.append(Member(f"Neck rail {nm}", (xa, sd * yr, zn), (D, sd * yr, zn), h, w, t))
+            # Risers ahead of the box, welded to the rail ends.
+            members.append(Member(f"Neck riser {nm}", (D - w / 2, sd * yr, p.frame_top - h),
+                                  (D - w / 2, sd * yr, zn - h / 2), w, w, t))
+        n0, n1 = xa + w / 2, D - w / 2
+        gaps_n = max(1, math.ceil((n1 - n0) / max(1.0, p.crossmember_spacing)))
+        xs = [n0 + (n1 - n0) * k / gaps_n for k in range(gaps_n + 1)]
+        if min(abs(x) for x in xs) > w:
+            xs.append(0.0)
+        for k, x in enumerate(sorted(xs)):
+            members.append(Member(f"Neck crossmember {k + 1}", (x, -inner / 2, zn), (x, inner / 2, zn), h, w, t))
+        if p.coupling_height < zn - h / 2 - 1:
+            members.append(Member("Gooseneck tube", (0.0, 0.0, p.coupling_height), (0.0, 0.0, zn - h / 2),
+                                  max(h, w), max(h, w), t))
+        else:
+            warnings.append("The gooseneck pin is at or above the upper deck: lower the coupling height or "
+                            "raise the neck.")
+    elif p.drawbar_style == DRAWBAR_SINGLE:
         members.append(Member("Drawbar", (0.0, 0.0, zc), (D + L * 0.25, 0.0, zc), h, w, t))
     else:
         members.append(Member("Drawbar left", (0.0, 0.0, zc), (D, -yr, zc), h, w, t))
@@ -185,7 +225,8 @@ def build(p):
     for k, x in enumerate(axle_xs):
         items.append(MassItem(f"Axle {k + 1} with wheels", p.running_gear_mass, x, 0.0, r,
                               UNLADEN, "running gear", "estimate: replace with the axle maker's mass"))
-    items.append(MassItem("Coupling, jockey wheel, lights", p.fittings_mass, 150.0, 0.0,
+    items.append(MassItem("Coupling, jockey wheel, lights" if not p.gooseneck else "Coupler, jacks, lights",
+                          p.fittings_mass, 150.0 if not p.gooseneck else 0.0, 0.0,
                           p.coupling_height, UNLADEN, "fittings",
                           "estimate: replace with the real parts"))
     return ChassisModel(p, members, wheels, axle_xs, ax, track, items, warnings)

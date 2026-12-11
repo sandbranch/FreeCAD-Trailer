@@ -72,7 +72,7 @@ class StudWallParams:
 
 def top_points(p):
     if p.top_points:
-        return sorted(p.top_points)
+        return sorted(p.top_points, key=lambda t: t[0])  # stable: a step keeps its order
     L, H, R = p.length, p.height, p.rise
     if p.top == TOP_GABLE and R > 0:
         return [(0.0, H), (L / 2, H + R), (L, H)]
@@ -83,7 +83,7 @@ def top_points(p):
 
 def top_at(pts, u):
     """Height of the top line at u, extended straight past its ends."""
-    pts = sorted(pts)
+    pts = sorted(pts, key=lambda t: t[0])
     if len(pts) == 1:
         return pts[0][1]
     if u <= pts[0][0]:
@@ -185,6 +185,14 @@ def build(p):
             if o.u < b and o.u1 > a:
                 m.findings.append(Finding(FAIL, f"{p.name}: {o.name or 'door'} over a notch in the wall's "
                                           f"bottom (a wheel well): move it.", "door over a wheel well"))
+    for o in p.openings:
+        if o.kind == "door" or o.v <= 1e-6:
+            continue
+        for a, b, h in p.notches:
+            if o.u < b + p.stud and o.u1 > a - p.stud and o.v < h + 2 * p.stud - 1e-6:
+                m.findings.append(Finding(FAIL, f"{p.name}: {o.name or 'window'} reaches down into the wall's "
+                                          f"raised bottom (a wheel well or a raised floor): raise it above "
+                                          f"{h + 2 * p.stud:.0f} mm or move it.", "opening over a notch"))
     ops = sorted(p.openings, key=lambda o: o.u)
     for i, a in enumerate(ops):
         for b in ops[i + 1:]:

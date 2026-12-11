@@ -360,6 +360,101 @@ try:
     lines = HF.bill([p for p in parts7] + [st, cnt, bench])
     check(any("stairs" in ln for ln in lines) and any("kitchen" in ln for ln in lines), "bill with interior parts")
 
+    # ------------------------------- gooseneck, dormer, porch, roof deck, ship's ladder
+
+    def solids_ok(parts, what):
+        bad = []
+        for p in parts:
+            m = p.Proxy.model(p)
+            if m is None:
+                continue
+            if len(p.Shape.Solids) != len(m.pieces):
+                bad.append(f"{p.Label}: {len(p.Shape.Solids)} solids, {len(m.pieces)} pieces")
+                continue
+            for sol, pc in zip(p.Shape.Solids, m.pieces):
+                if not sol.isValid() or abs(sol.Volume - pc.volume) > 1e-6 * max(pc.volume, 1.0):
+                    bad.append(f"{p.Label}/{pc.name}")
+        check(not bad, f"{what}: every solid valid and equal to its piece {bad[:6]}")
+
+    doc8 = App.newDocument("Gooseneck")
+    preset = dict(TH.CHASSIS_PRESET, BoxLength=24 * 304.8, DrawbarLength=2400.0, CouplingHeight=1050.0,
+                  GrossRating=7000.0, AxleRating=3500.0, CouplingRating=2500.0)
+    _g8, ch8, ck8 = features.make_trailer(doc8, profile="US-CA", **preset)
+    ch8.Coupling = "Gooseneck"
+    ck8.TowMaxNose = 2000.0
+    ck8.TowMaxBraked = 9000.0
+    ck8.TowGrossMass = 4500.0
+    ck8.TowCabToPin = 1400.0
+    ck8.TowBedRailHeight = 1400.0
+    doc8.recompute()
+    check("Gooseneck tube" in [mb.name for mb in C.build(features.chassis_params(ch8)).members] and
+          ch8.Shape.isValid(), "gooseneck chassis has its tube")
+    h8, parts8, _ops8 = HF.make_house(ch8, doc8, DormerSide="left", DormerStart=5000.0, DormerEnd=10363.0,
+                                      DormerEave=2950.0)
+    roles8 = {p.Role for p in parts8}
+    check({"Floor upper", "Upper guard"} <= roles8, f"gooseneck house: raised floor and its guard {sorted(roles8)}")
+    lay8 = HF.house_layout(h8)
+    xf8, deck8 = lay8.origin
+    # Porch folded against the rear wall, centred on it.
+    hp8 = lay8.params
+    x_out = xf8 + lay8.length + hp8.wall_sheathing + hp8.cladding
+    z_floor = deck8 + lay8.floor_top
+    porch = IF.make_fitting(doc8, "Porch", (x_out, 900.0, z_floor), yaw=-90.0, Length=1800.0, Width=1200.0,
+                            Height=z_floor)
+    ck8.Parts = [h8] + parts8 + [porch]
+    doc8.recompute()
+    solids_ok(parts8 + [porch], "gooseneck house with a dormer and a porch")
+    il = interference.check_lines(ck8)
+    check(il == ["No solids overlap."], f"gooseneck house, dormer, porch: no overlaps {il[:4]}")
+    rep8 = ck8.Report
+    check("Pin weight" in rep8 and "bed rails" in rep8 and "swing" in rep8, "gooseneck checks in the report")
+    check("ball couplings" in rep8, "the profile's ball nose guidance is set aside")
+    a8 = ck8.Proxy.analysis(ck8)[0]
+    w_folded = a8.design.width
+    porch.Deployed = True
+    doc8.recompute()
+    check(porch.Shape.BoundBox.XMax > x_out + 1100, "porch down reaches out from the rear wall")
+    check(abs(ck8.Proxy.analysis(ck8)[0].design.length - a8.design.length) < 1e-6 and
+          abs(porch.PartMass - IF.Fitting.model(porch.Proxy, porch, travel=True).mass) < 1e-9,
+          "the check keeps the porch folded")
+    il = interference.check_lines(ck8)
+    check(il == ["No solids overlap."], f"porch down: no overlaps {il[:4]}")
+    log("gooseneck house unladen", round(a8.unladen.mass), "kg, length", round(a8.design.length),
+        "width", round(w_folded))
+
+    # A nearly flat shed roof with a roof deck, and a ship's ladder to the loft.
+    doc9 = App.newDocument("RoofDeck")
+    _g9, ch9, ck9 = features.make_trailer(doc9, profile="US-CA", **TH.CHASSIS_PRESET)
+    h9, parts9, _ops9 = HF.make_house(ch9, doc9, RoofType="Shed", Rise=100.0, EaveHeight=3200.0,
+                                      LoftAccessSide="middle")
+    lay9 = HF.house_layout(h9)
+    xf9, deck9 = lay9.origin
+    roof9 = lay9.parts["Roof"].params
+    lp9 = lay9.parts["Loft"].params
+    rd = IF.make_fitting(doc9, "Roof deck", (xf9 + 600.0, -1000.0, deck9 + roof9.top(-1000.0)),
+                         Length=2400.0, Width=2000.0, Slope=roof9.slope, GapPosition=200.0, GapWidth=700.0)
+    rise9 = lp9.top - lay9.finish_top
+    sl = IF.make_fitting(doc9, "Ship's ladder", Height=rise9)
+    slp = INT.ShipsLadderParams(top=rise9, angle=56.0, width=22 * 25.4)
+    sl.Placement.Base = App.Vector(xf9 + lp9.x0 - slp.run, -(slp.width + 2 * slp.stringer[0]) / 2,
+                                   deck9 + lay9.finish_top)
+    ck9.Parts = [h9] + parts9 + [rd, sl]
+    doc9.recompute()
+    solids_ok(parts9 + [rd, sl], "shed house, roof deck, ship's ladder")
+    il = interference.check_lines(ck9)
+    check(il == ["No solids overlap."], f"roof deck and ship's ladder clear of the house: {il[:4]}")
+    z_travel = ck9.Proxy.analysis(ck9)[0].design.height
+    rd.Deployed = True
+    doc9.recompute()
+    check(rd.Shape.BoundBox.ZMax > z_travel + 600, "roof deck guard up stands above the travel height")
+    check(abs(ck9.Proxy.analysis(ck9)[0].design.height - z_travel) < 1e-6, "the check keeps the guard folded")
+    il = interference.check_lines(ck9)
+    check(il == ["No solids overlap."], f"roof deck guard up: no overlaps {il[:4]}")
+    check("Ship's ladder" in "".join(sl.Findings.splitlines()) and "[warn]" not in sl.Findings,
+          "ship's ladder passes its checks")
+    lines = HF.bill(parts9 + [rd, sl])
+    check(any("roof deck" in ln for ln in lines), "bill with the roof deck")
+
     log("TRAILER_HEADLESS_OK")
 except Exception:
     log(traceback.format_exc())

@@ -14,7 +14,7 @@ docs/tiny-house-guide-sources.md) and Morrison's Idiot's Guide
 """
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from . import geom2d as G
 from .pieces import FlatPart, PartModel, Piece, Timber
@@ -34,6 +34,8 @@ ROOFS = [GABLE, SHED, GAMBREL, ARCHED]
 #: are no steeper than 2 in 1 (the circle's slope at the wall is
 #: hw / (r - rise); 2 at rise = 0.618 hw).
 ARCH_MAX = 0.6
+#: Shortest dormer built (mm): room for both cheeks and a rafter between.
+DORMER_MIN = 600.0
 #: Roofs symmetric about the centre line (peak at y = 0).
 SYMMETRIC = (GABLE, GAMBREL, ARCHED)
 
@@ -257,6 +259,13 @@ class RoofParams:
     knee: float = 0.45  # gambrel: the knee this fraction of the half width in from the wall (estimate)
     knee_rise: float = 0.7  # gambrel: share of the rise reached at the knee (estimate)
     segments: int = 8  # arched: straight rafter segments per side between the wall and the crown
+    # Shed dormers on a gable roof: [(side, x0, x1, eave)], side "left" (-y)
+    # or "right" (+y), x0..x1 along the roof (local x), eave the raised
+    # side wall's height above floor_top. The dormer roof runs from the
+    # ridge down to the raised wall.
+    dormers: list = None
+    dormer: dict = None  # side -> eave in one segment (set by segments())
+    cheek: tuple = (15 / 32 * IN, 3.5 * IN, 3 / 8 * IN)  # dormer cheek: sheathing, framing, lining
 
     @property
     def slope(self):
@@ -277,6 +286,14 @@ class RoofParams:
         if self.kind == GABLE:
             t = self.rise / hw if hw > 0 else 0.0
             half = [(0.0, z0 + self.rise), (ye, z0 - (ye - hw) * t)]
+            if self.dormer:
+                def side(eave):
+                    dz = min(eave - self.eave, self.rise * 0.98)
+                    td = (self.rise - dz) / hw if hw > 0 else 0.0
+                    return [(0.0, z0 + self.rise), (ye, z0 + dz - (ye - hw) * td)]
+                left = side(self.dormer["left"]) if "left" in self.dormer else half
+                right = side(self.dormer["right"]) if "right" in self.dormer else half
+                return [(-y, z) for y, z in reversed(left[1:])] + right
         elif self.kind == GAMBREL:
             ak = hw * (1 - self.knee)
             zk = z0 + self.rise * self.knee_rise
@@ -293,6 +310,30 @@ class RoofParams:
                 a_e = math.asin(min(1.0, ye / r))
                 half.append((r * math.sin(a_e), zc + r * math.cos(a_e)))
         return [(-y, z) for y, z in reversed(half[1:])] + half
+
+    def sections(self):
+        """[(x0, x1, params)] along the roof: the plain roof and each dormer
+        span, with `dormer` set and `dormers` cleared in each. (`segments` is the arch's count.)"""
+        L = self.length
+        ds = [(sd, max(0.0, a), min(L, b), e) for sd, a, b, e in (self.dormers or [])
+              if self.kind == GABLE and min(L, b) - max(0.0, a) >= DORMER_MIN and e > self.eave]
+        cuts = sorted({0.0, L} | {a for _s, a, _b, _e in ds} | {b for _s, _a, b, _e in ds})
+        out = []
+        for a, b in zip(cuts, cuts[1:]):
+            dm = {sd: e for sd, x0, x1, e in ds if x0 <= a + 1e-6 and x1 >= b - 1e-6}
+            pp = replace(self, dormers=None, dormer=dm or None)
+            if out and out[-1][2].dormer == pp.dormer:
+                out[-1] = (out[-1][0], b, out[-1][2])
+            else:
+                out.append((a, b, pp))
+        return out
+
+    def at_x(self, x):
+        """The roof's params at x along it (a dormer's or the plain roof's)."""
+        for a, b, pp in self.sections():
+            if x <= b + 1e-6:
+                return pp
+        return self.sections()[-1][2]
 
     def points(self, ya, yb):
         """Profile vertices from ya to yb, ends included."""
@@ -379,72 +420,174 @@ def _slope_band(p, ya, yb, off0, off1):
     return G.clean(lo + list(reversed(hi)))
 
 
+def _cheek_sides(a, b):
+    """Sides where segment b's dormer stands higher than segment a's roof."""
+    out = []
+    for sd in ("left", "right"):
+        ea = (a.dormer or {}).get(sd, a.eave)
+        eb = (b.dormer or {}).get(sd, b.eave)
+        if eb > ea + 1e-6:
+            out.append(sd)
+    return out
+
+
+def _cheek(p, m, low, high, sd, x_out, x_in, name):
+    """A dormer cheek: the framed triangle closing the gap between the
+    lower roof's ceiling line and the dormer's rafter tops, on side sd,
+    sheathed on its outer face (at x_out) and lined inside."""
+    ts, d, tl = p.cheek
+    yc = p.inside[2] if p.inside else p.width / 2 - 3.5 * IN
+    ya, yb = (0.0, yc) if sd == "right" else (-yc, 0.0)
+    lower = _offset_profile(low.points(ya, yb), -p.ceiling)
+    upper = _offset_profile(high.points(ya, yb), p.depth)
+    poly = G.clean(lower + list(reversed(upper)))
+    if len(poly) < 3 or abs(G.area(poly)) < 100.0:
+        return
+    sg = 1 if x_in > x_out else -1
+    layers = [(x_out, x_out + sg * ts, "sheathing"), (x_out + sg * ts, x_out + sg * (ts + d), "frame"),
+              (x_out + sg * (ts + d), x_out + sg * (ts + d + tl), "lining")]
+
+    def yz(nm, comp, mat, pl, a, b):
+        if len(pl) >= 3 and abs(G.area(pl)) > 1.0:
+            m.pieces.append(Piece(nm, comp, mat, pl, min(a, b), max(a, b), plane="yz"))
+
+    for a, b, kind in layers:
+        if kind == "sheathing":
+            yz(f"{name} sheathing", "roof", p.sheathing_material, poly, a, b)
+        elif kind == "lining":
+            yz(f"{name} lining", "lining", p.ceiling_material, poly, a, b)
+        else:
+            # Studs from the outer (wall) end every spacing toward the ridge.
+            s = p.rafter
+            outer = yb if sd == "right" else ya
+            sg_y = -1 if sd == "right" else 1
+            cuts, u = [], outer
+            while (u - ya) * (yb - u) >= -1e-6:
+                cuts.append(sorted((u, u + sg_y * s)))
+                u += sg_y * p.spacing
+            k = 0
+            edges = sorted([ya] + [c for st in cuts for c in st] + [yb])
+            for u0, u1 in zip(edges, edges[1:]):
+                u0, u1 = max(u0, ya), min(u1, yb)
+                if u1 - u0 < 1.0:
+                    continue
+                stud = any(abs(u0 - c[0]) < 1e-6 and abs(u1 - c[1]) < 1e-6 for c in cuts) or \
+                    any(c[0] <= u0 + 1e-6 and c[1] >= u1 - 1e-6 for c in cuts)
+                pl = G.clip_rect(poly, u0, u1)
+                if stud:
+                    k += 1
+                    yz(f"{name} stud {k}", "roof framing", p.timber, pl, a, b)
+                elif p.insulation:
+                    yz(f"{name} insulation", "insulation", p.insulation, pl, a, b)
+
+
 def build_roof(p):
     m = PartModel(p.name)
     hw, s, L = p.width / 2, p.rafter, p.length
     ye = hw + p.overhang
     gable = p.kind == GABLE
+    sym = p.kind in SYMMETRIC
+    segs = p.sections()
+    ct = sum(p.cheek)
 
     def yz(name, comp, mat, poly, x0, x1, **kw):
         m.pieces.append(Piece(name, comp, mat, poly, x0, x1, plane="yz", **kw))
 
-    # Rafter positions: over the end walls, then every spacing (over the
-    # studs), and barge rafters at the rake ends.
-    xs = [s / 2]
-    x = p.spacing
-    while x < L - s * 1.5:
-        xs.append(x)
-        x += p.spacing
-    xs.append(L - s / 2)
     barge = p.barge and p.rake >= s + p.min_barge + 1
-    if barge:
-        xs = [-p.rake + s / 2] + xs + [L + p.rake - s / 2]
     spans = [(-ye, -s / 2), (s / 2, ye)] if gable else [(-ye, ye)]
-    for k, x in enumerate(xs):
-        for j, (ya, yb) in enumerate(spans):
-            poly = _slope_band(p, ya, yb, 0.0, p.depth)
-            side = "" if not gable else (" left", " right")[j]
-            yz(f"Rafter {k + 1}{side}", "roof framing", p.timber, poly, x - s / 2, x + s / 2)
-        m.timber += [Timber((s, p.depth), G.length(p.points(ya, yb)), p.timber,
-                            f"{p.name}: {'rafter' if p.kind in (GABLE, SHED) else 'rib (cut or laminated to shape)'}")
-                     for ya, yb in spans]
-    x0r, x1r = (-p.rake, L + p.rake)
-    if gable:
-        # Ridge board between the rafter pairs, as deep as their plumb cut;
-        # its underside follows the rafter lines so the gable ends fit under it.
-        top = p.bottom(-s / 2) + p.plumb
-        ridge = [(-s / 2, p.bottom(-s / 2)), (0.0, p.bottom(0.0)), (s / 2, p.bottom(s / 2)),
-                 (s / 2, top), (-s / 2, top)]
-        rx0, rx1 = (xs[0] - s / 2, xs[-1] + s / 2)
-        yz("Ridge board", "roof framing", p.timber, ridge, rx0, rx1)
-        m.timber.append(Timber((s, p.plumb), rx1 - rx0, p.timber, f"{p.name}: ridge"))
-    # Insulation between rafters (over the walls' framing, inside the eaves).
-    if p.insulation:
-        cut = [(-hw, -s / 2), (s / 2, hw)] if gable else [(-hw, hw)]
-        for k in range(len(xs) - 1):
-            a, b = xs[k] + s / 2, xs[k + 1] - s / 2
-            a, b = max(a, 0.0), min(b, L)
-            if b - a < 1:
-                continue
-            for ya, yb in cut:
-                yz(f"Roof insulation {k + 1}", "insulation", p.insulation,
-                   _slope_band(p, ya, yb, 0.0, p.depth), a, b)
-    # Sheathing and roofing over everything, one band per slope.
-    sym = p.kind in SYMMETRIC
     slopes = [(-ye, 0.0), (0.0, ye)] if sym else [(-ye, ye)]
-    for j, (ya, yb) in enumerate(slopes):
-        side = "" if not sym else (" left", " right")[j]
-        yz(f"Roof sheathing{side}", "roof", p.sheathing_material,
-           _slope_band(p, ya, yb, p.depth, p.depth + p.sheathing), x0r, x1r)
-        yz(f"Roofing{side}", "roofing", p.roofing_material,
-           _slope_band(p, ya, yb, p.depth + p.sheathing, p.depth + p.sheathing + p.roofing), x0r, x1r,
-           note="estimate: flat sheet thickness; ribs and laps not counted")
-        if p.inside and p.ceiling > 0:
-            cx0, cx1, ch = p.inside
-            ca, cb = max(ya, -ch), min(yb, ch)
-            if cb > ca:
-                yz(f"Ceiling{side}", "lining", p.ceiling_material,
-                   _slope_band(p, ca, cb, -p.ceiling, 0.0), cx0, cx1)
+    k = 0
+    insul = 0
+    for i, (xa, xb, pp) in enumerate(segs):
+        first, last = i == 0, i == len(segs) - 1
+        c_start = [] if first else _cheek_sides(segs[i - 1][2], pp)
+        c_end = [] if last else _cheek_sides(segs[i + 1][2], pp)
+        lo = xa + (ct if c_start else 0.0)
+        hi = xb - (ct if c_end else 0.0)
+        # Rafters: at each end of the segment (over the end walls, or
+        # beside a dormer's cheek), every spacing between (over the studs),
+        # and barge rafters at the rake ends.
+        xs = [lo + s / 2]
+        xs += [g for g in (n * p.spacing for n in range(1, int(L / p.spacing) + 2)) if lo + s * 1.5 < g < hi - s * 1.5]
+        xs.append(hi - s / 2)
+        if barge and first:
+            xs = [-p.rake + s / 2] + xs
+        if barge and last:
+            xs = xs + [L + p.rake - s / 2]
+        for x in xs:
+            k += 1
+            for j, (ya, yb) in enumerate(spans):
+                poly = _slope_band(pp, ya, yb, 0.0, p.depth)
+                side = "" if not gable else (" left", " right")[j]
+                yz(f"Rafter {k}{side}", "roof framing", p.timber, poly, x - s / 2, x + s / 2)
+            m.timber += [Timber((s, p.depth), G.length(pp.points(ya, yb)), p.timber,
+                                f"{p.name}: {'rafter' if p.kind in (GABLE, SHED) else 'rib (cut or laminated to shape)'}")
+                         for ya, yb in spans]
+        if gable:
+            # Ridge board between the rafter pairs, as deep as their plumb cut;
+            # its underside follows the rafter lines so the gable ends fit under it.
+            top = min(pp.at(-s / 2, p.depth), pp.at(s / 2, p.depth))
+            ridge = [(-s / 2, pp.bottom(-s / 2)), (0.0, pp.bottom(0.0)), (s / 2, pp.bottom(s / 2)),
+                     (s / 2, top), (-s / 2, top)]
+            rx0, rx1 = (xs[0] - s / 2, xs[-1] + s / 2)
+            yz("Ridge board" + (f" {i + 1}" if len(segs) > 1 else ""), "roof framing", p.timber, ridge, rx0, rx1)
+            m.timber.append(Timber((s, p.plumb), rx1 - rx0, p.timber, f"{p.name}: ridge"))
+        # Insulation between rafters (over the walls' framing, inside the eaves).
+        if p.insulation:
+            cut = [(-hw, -s / 2), (s / 2, hw)] if gable else [(-hw, hw)]
+            for x_a, x_b in zip(xs, xs[1:]):
+                a, b = max(x_a + s / 2, 0.0), min(x_b - s / 2, L)
+                if b - a < 1:
+                    continue
+                insul += 1
+                for ya, yb in cut:
+                    yz(f"Roof insulation {insul}", "insulation", p.insulation,
+                       _slope_band(pp, ya, yb, 0.0, p.depth), a, b)
+        # Sheathing and roofing over everything, one band per slope.
+        x0r = -p.rake if first else xa
+        x1r = L + p.rake if last else xb
+        tag = f" {i + 1}" if len(segs) > 1 else ""
+        for j, (ya, yb) in enumerate(slopes):
+            side = "" if not sym else (" left", " right")[j]
+            yz(f"Roof sheathing{side}{tag}", "roof", p.sheathing_material,
+               _slope_band(pp, ya, yb, p.depth, p.depth + p.sheathing), x0r, x1r)
+            yz(f"Roofing{side}{tag}", "roofing", p.roofing_material,
+               _slope_band(pp, ya, yb, p.depth + p.sheathing, p.depth + p.sheathing + p.roofing), x0r, x1r,
+               note="estimate: flat sheet thickness; ribs and laps not counted")
+            if p.inside and p.ceiling > 0:
+                cx0, cx1, ch = p.inside
+                sd = ("left", "right")[j] if sym else None
+                ca, cb = max(ya, -ch), min(yb, ch)
+                c0 = max(cx0, xa + (ct if sd in c_start else 0.0))
+                c1 = min(cx1, xb - (ct if sd in c_end else 0.0))
+                if cb > ca and c1 > c0:
+                    yz(f"Ceiling{side}{tag}", "lining", p.ceiling_material,
+                       _slope_band(pp, ca, cb, -p.ceiling, 0.0), c0, c1)
+        for sd in c_start:
+            _cheek(p, m, segs[i - 1][2], pp, sd, xa, xa + ct, f"Dormer cheek {sd} {i}")
+        for sd in c_end:
+            _cheek(p, m, segs[i + 1][2], pp, sd, xb, xb - ct, f"Dormer cheek {sd} {i + 1}")
+        for sd, e in (pp.dormer or {}).items():
+            dz = e - p.eave
+            td = (p.rise - min(dz, p.rise * 0.98)) / hw
+            if dz >= p.rise * 0.98:
+                m.findings.append(Finding(WARN, f"{p.name}: the {sd} dormer's wall ({e:.0f} mm) reaches the ridge; "
+                                          f"built with its roof sloping 2 % of the rise.", "dormer"))
+            elif td < 0.25:
+                m.findings.append(Finding(WARN, f"{p.name}: the {sd} dormer's roof is this flat "
+                                          f"({math.degrees(math.atan(td)):.0f} degrees); the guides use metal on a "
+                                          f"steeper pitch, or use a low-slope roofing.", "roof pitch",
+                                          f"{MORRISON}, pp. 160-161", "book"))
+    seen = set()
+    m.findings = [f for f in m.findings if not (f.text in seen or seen.add(f.text))]
+    for sd, a, b, e in (p.dormers or []):
+        if p.kind == GABLE and (min(L, b) - max(0.0, a) < DORMER_MIN or e <= p.eave):
+            m.findings.append(Finding(WARN, f"{p.name}: {sd} dormer from {a:.0f} to {b:.0f} mm with its wall "
+                                      f"{e:.0f} mm high is not built: it needs at least {DORMER_MIN:.0f} mm of "
+                                      f"length and a wall higher than the eaves ({p.eave:.0f} mm).", "dormer"))
+    if p.dormers and p.kind != GABLE:
+        m.findings.append(Finding(WARN, f"{p.name}: dormers are built on gable roofs only; ignored on a "
+                                  f"{p.kind.lower()} roof.", "dormer"))
     if p.kind == ARCHED and p.rise > ARCH_MAX * p.width / 2 + 1e-6:
         m.findings.append(Finding(WARN, f"{p.name}: arch rise {p.rise:.0f} mm is more than {ARCH_MAX:.0%} of the "
                                   f"half width; built with {ARCH_MAX * p.width / 2:.0f} mm so the eaves stay "
@@ -513,6 +656,7 @@ class LoftParams:
     rail: tuple = (1.5 * IN, 2.5 * IN)  # top rail (across, high)
     post_spacing: float = 1200.0  # estimate
     ceiling: list = None  # [(y, z)] underside of the ceiling: the guard stops where it comes lower
+    guard_only: bool = False  # just the guard, standing on floor_top (a raised floor's edge)
     name: str = "Loft"
 
     @property
@@ -526,6 +670,10 @@ class LoftParams:
 
 def build_loft(p):
     m = PartModel(p.name)
+    if p.guard_only:
+        if p.guard > 0:
+            _loft_guard(p, m, p.floor_top)
+        return m
     s = p.joist
     z0, z1 = p.bottom, p.bottom + p.depth
     # Joists across the house, a rim joist along each open end.

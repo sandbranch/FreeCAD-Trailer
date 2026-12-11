@@ -188,12 +188,17 @@ if os.path.exists(hpath):
 LV = {"fail": "fail", "warn": "warn", "info": "info", "ok": "ok"}
 house_cards = []
 for ex in houses:
-    imgs = {k: crop(f"{ex['id']}_{k}.png") for k in ("3d", "right", "xray", "side")}
+    imgs = {k: crop(f"{ex['id']}_{k}.png") for k in ("3d", "right", "xray", "side")
+            if os.path.exists(os.path.join(SRC, f"{ex['id']}_{k}.png"))}
+    if ex.get("camp") and os.path.exists(os.path.join(SRC, f"{ex['id']}_camp.png")):
+        imgs["camp"] = crop(f"{ex['id']}_camp.png")
+    goose = ex.get("coupling") == "Gooseneck"
+    pin = "Pin weight" if goose else "Nose load"
     comps = sorted(((k, v) for k, v in ex["components"].items() if v >= 1), key=lambda r: -r[1])
     eq = [(re.sub(r"\d{3}$", "", n), m) for n, m, _c, _s in ex["equipment"]]  # FreeCAD's label suffix
     holds = sum(c for _n, _m, c, _s in ex["equipment"])
     inside = [(re.sub(r"\d{3}$", "", n), m) for n, _k, m, _f in ex.get("interior", [])]
-    inside_html = (f"<h3>Interior parts</h3>{bar_rows(inside)}" if inside else "")
+    inside_html = (f"<h3>Fitted parts</h3>{bar_rows(inside)}" if inside else "")
     zones = [ln.strip() for ln in ex["report"].splitlines() if " zone of " in ln]
     if zones:
         clear_txt = ("The interference check found no overlaps. The clearance check found: "
@@ -211,14 +216,17 @@ for ex in houses:
                     for ln in ex["stack"].splitlines())
     finds = "".join(f'<li class="{LV.get(lv, "info")}">{E(t)}</li>' for lv, t, _src in ex["findings"])
     figs = [("Empty", f"{ex['unladen']:.0f} kg"), ("Loaded", f"{ex['laden']:.0f} kg"),
-            ("Nose load", f"{ex['nose']:.0f} kg"),
+            (pin, f"{ex['nose']:.0f} kg"),
             ("Size", f"{ex['length'] / 1000:.2f} x {ex['width'] / 1000:.2f} x {ex['height'] / 1000:.2f} m")]
     fig_html = "".join(f'<div class="fg"><span>{E(a)}</span><b>{E(b)}</b></div>' for a, b in figs)
     pics = "".join(
         f'<figure><img src="{f}" width="{w}" height="{h}" alt="{E(cap)}" loading="lazy">'
         f'<figcaption>{E(cap)}</figcaption></figure>'
-        for (f, w, h), cap in [(imgs["3d"], "Front and left side"), (imgs["right"], "Rear and the door side"),
-                               (imgs["xray"], "X-ray: framing, loft and equipment"), (imgs["side"], "Side view")])
+        for (f, w, h), cap in [(imgs[k], c) for k, c in
+                               (("3d", "Front and left side"), ("right", "Rear and the door side"),
+                                ("camp", "Camp: folded parts down or up"),
+                                ("xray", "X-ray: framing, loft and equipment"), ("side", "Side view"))
+                               if k in imgs])
     house_cards.append(f'''
 <section class="ex band" id="{E(ex['id'])}">
  <div class="wrap">
@@ -240,8 +248,8 @@ for ex in houses:
    <div>
     <h3>Height stack-up</h3>
     <ul class="stack">{stack}</ul>
-    <h3>Axles placed for a 12 % nose load</h3>
-    <p>{ex['axles']} axles centred {ex['axle_x']:.0f} mm behind the ball, {ex['axle_load']:.0f} kg each
+    <h3>Axles placed for a {ex.get('nose_target', 12):.0f} % {pin.lower()}</h3>
+    <p>{ex['axles']} axles centred {ex['axle_x']:.0f} mm behind the {'pin' if goose else 'ball'}, {ex['axle_load']:.0f} kg each
     (rated {ex['axle_rating']:.0f} kg). The wheel wells, the door and the equipment were placed after the
     axles. {E(clear_txt)}</p>
     <h3>The house's own checks</h3>
@@ -264,7 +272,7 @@ page = f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trailer examples: teardrops and tiny houses</title>
-<meta name="claude:search" content="A gallery of four example teardrop trailers and three tiny houses on wheels designed in the FreeCAD Trailer workbench, each rendered in 3D with the hatch open, an X-ray of the framing and a side view. Every example lists its mass by part, nose and axle loads, the plywood cutting plan and how it fares against trailer rules in Sweden, Germany, Great Britain, New South Wales and California. Like a product catalogue page or a build log.">
+<meta name="claude:search" content="A gallery of four example teardrop trailers and eight tiny houses on wheels designed in the FreeCAD Trailer workbench, each rendered in 3D with the hatch open, an X-ray of the framing and a side view. Every example lists its mass by part, nose and axle loads, the plywood cutting plan and how it fares against trailer rules in Sweden, Germany, Great Britain, New South Wales and California. Like a product catalogue page or a build log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -313,7 +321,7 @@ ul.fl{{padding-left:1.1em;margin:0}}ul.fl li.ok::marker,ul.fl li.info::marker{{c
 <header class="band"><div class="wrap hero">
  <div>
   <h1>Teardrops and tiny houses, drawn, weighed and checked</h1>
-  <p>Four teardrops, each a single profile curve on a chassis, and three tiny houses built from separate parts, all in the FreeCAD Trailer workbench. It weighs every part, places the axles and checks the result against the rules of five countries and states.</p>
+  <p>Four teardrops, each a single profile curve on a chassis, and {len(houses)} tiny houses built from separate parts, all in the FreeCAD Trailer workbench. It weighs every part, places the axles and checks the result against the rules of five countries and states.</p>
   <nav>{nav}</nav>
  </div>
  <img src="{hero}" width="{hw}" height="{hh}" alt="The book's teardrop with its galley hatch open">
@@ -326,13 +334,13 @@ ul.fl{{padding-left:1.1em;margin:0}}ul.fl li.ok::marker,ul.fl li.info::marker{{c
 {''.join(cards)}
 <section class="band cmp" id="houses"><div class="wrap">
  <h2>Tiny houses, built from parts</h2>
- <p>Each house is a subfloor, two wheel well boxes, four stud walls, a roof (gable, shed, arched or gambrel) and a loft with its guard rail, each its own object on a deck trailer, fitted out with a ladder or stairs, counters and benches from the interior parts and equipment from a catalogue of real products. Empty weight, trailer included:</p>
+ <p>Each house is a subfloor, two wheel well boxes, four stud walls, a roof (gable, shed, arched or gambrel, with shed dormers on a gable) and a loft with its guard rail, each its own object on a deck trailer or over a gooseneck. They are fitted out from the fitted parts (ladder, ship's ladder or stairs, counters, benches, a fold-down porch, a roof deck) and equipment from a catalogue of real products. The checks include the appendix's ceiling heights and loft area. Empty weight, trailer included:</p>
  {house_rows}
  <p>These are lighter than Morrison's rule of thumb (400 to 600 lb per foot with the trailer, 595 to 893 kg/m), and the check says so: interior walls, most of the furniture, the deck boards and the plumbing are not drawn yet. The tow vehicle is an example heavy pickup (6 800 kg braked towing), not a real model's figures. At 2.58 m over the tyres the trailers suit the US 8'6" limit, not Europe's 2.50 to 2.55 m.</p>
 </div></section>
 {''.join(house_cards)}
 <footer class="band"><div class="wrap">
- <p>Built and rendered with FreeCAD 26.3 by <code>tools/make_examples.sh</code> in the FreeCAD-Trailer repository, 2026-12-11. Teardrop defaults and body checks from The Handmade Teardrop Trailer (Berger, 2019); house defaults and checks from the Tiny House Design and Construction Guide (Louche, 2014) and Idiot's Guides: Tiny House (Morrison, 2017); stair, ladder and loft guard checks from the IRC tiny house appendix (as adopted in New Jersey, California and Washington) and stove clearances from NFPA 211 as published by the Maine Fire Marshal; rules from the researched profiles, each with its source in the full report. The checks are a design aid, not an approval: that stays with the inspection in each country. Running gear and fittings are placeholders: 50 kg an axle and 20 kg on the teardrops, 120 kg an axle and 40 kg on the houses.</p>
+ <p>Built and rendered with FreeCAD 26.3 by <code>tools/make_examples.sh</code> in the FreeCAD-Trailer repository, 2026-12-11. Teardrop defaults and body checks from The Handmade Teardrop Trailer (Berger, 2019); house defaults and checks from the Tiny House Design and Construction Guide (Louche, 2014) and Idiot's Guides: Tiny House (Morrison, 2017); stair, ladder, loft guard, ceiling height and loft area checks from the IRC tiny house appendix (as adopted in New Jersey, California and Washington), ship's ladder and guard rules from IRC R311.7.12 and R312.1 (California R318.7.13 and R321.1), gooseneck pin weight and bed rail guidance from etrailer.com and stove clearances from NFPA 211 as published by the Maine Fire Marshal; rules from the researched profiles, each with its source in the full report. The checks are a design aid, not an approval: that stays with the inspection in each country. Running gear and fittings are placeholders: 50 kg an axle and 20 kg on the teardrops, 120 kg an axle and 40 kg on the houses.</p>
 </div></footer>
 </body></html>
 '''

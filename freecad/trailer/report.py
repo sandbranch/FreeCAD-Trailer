@@ -5,6 +5,7 @@ it sums the masses, finds the centre of gravity laden and unladen, the
 coupling and axle loads, the overall size, and runs the profile's checks.
 """
 
+import math
 from dataclasses import dataclass, field
 
 from . import rules
@@ -54,6 +55,10 @@ def analyse(chassis_model, items=(), extent=None, profile=None, tow=None):
         height = max(height, extent.zmax)
         rear = max(rear, extent.xmax)
         front = min(front, max(0.0, extent.xmin))
+    ahead = 0.0
+    if p.gooseneck:
+        ahead = max(p.neck_ahead, -extent.xmin if extent is not None else 0.0)
+        front = 0.0
     body_mass = sum(i.mass for i in all_items
                     if i.group not in ("chassis frame", "running gear", "fittings"))
     d = rules.Design(
@@ -64,7 +69,13 @@ def analyse(chassis_model, items=(), extent=None, profile=None, tow=None):
         coupling_rating=p.coupling_rating, brakes=p.brakes,
         width=width, height=height, length=rear, length_excl_drawbar=rear - front,
         coupling_to_axle=ax, rear_overhang=rear - ax, body_mass=body_mass,
+        coupling=p.coupling,
+        swing=math.hypot(ahead, width / 2) if p.gooseneck else 0.0,
+        neck_underside=p.neck_top - p.section_height if p.gooseneck else 0.0,
     )
+    if p.gooseneck:  # the length counts from the trailer's front, ahead of the pin
+        d.length = rear + ahead
+        d.length_excl_drawbar = rear + ahead
     findings = []
     if profile is not None:
         findings = rules.evaluate(profile, d, tow or rules.TowVehicle())

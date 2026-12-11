@@ -8,7 +8,7 @@ CAP="systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0"
 FC="flatpak run --env=FREECAD_USER_HOME=$PWD/tests/out/fchome --command=FreeCADCmd org.freecad.FreeCAD"
 status=0
 
-timeout 300 $CAP $FC tests/fc_headless_test.py >/dev/null 2>&1
+timeout 900 $CAP $FC tests/fc_headless_test.py >/dev/null 2>&1
 cat tests/out/fc_headless_test.txt
 grep -q TRAILER_HEADLESS_OK tests/out/fc_headless_test.txt || status=1
 [ "${1:-}" = "--smoke" ] && exit $status

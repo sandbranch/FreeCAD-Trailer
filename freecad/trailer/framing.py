@@ -75,7 +75,7 @@ def wall_outline(length, top, notches=()):
     """Clockwise outline: top is [(u, v), ...] from u = 0 to u = length
     (heights of the top edge), notches are (u0, u1, v) rises of the bottom
     (doors, wheel wells), bottom otherwise at v = 0."""
-    top = sorted(top)
+    top = sorted(top, key=lambda t: t[0])  # stable: a vertical step keeps its order
     if top[0][0] > 0:
         top.insert(0, (0.0, top[0][1]))
     if top[-1][0] < length:
@@ -90,8 +90,9 @@ def wall_outline(length, top, notches=()):
         bottom.append((b, h))
         bottom.append((a, h))
         u = a
-    bottom.append((u, 0.0))
-    bottom.append((0.0, 0.0))
+    if u > 1e-9:  # a notch from u = 0 already ends the bottom at the start
+        bottom.append((u, 0.0))
+        bottom.append((0.0, 0.0))
     pts = [(0.0, bottom[-1][1])] + top + bottom
     return G.clean(pts)
 
