@@ -55,6 +55,7 @@ class StudWallParams:
     notches: list = field(default_factory=list)  # (u0, u1, height): wheel wells under the wall
     sheet: tuple = (4 * 12 * IN, 8 * 12 * IN)
     name: str = "Wall"
+    house_checks: bool = True  # the tiny house guide's checks (door width); off for a caravan
     # Joining other parts (set by the house layout, 0 for a lone wall):
     first: float = 0.0  # u of the first grid stud; 0 = one spacing from the start
     sheathing_ext: float = 0.0  # sheathing runs on past each end (covers the side walls)
@@ -145,7 +146,8 @@ def build(p):
         y = -p.sheathing
     if p.cladding > 0:
         clad = layer_outline(p, p.cladding_ext, -p.sheathing_drop, p.slope_out * (p.sheathing + p.cladding))
-        xz("Cladding", "cladding", p.cladding_material, clad, y - p.cladding, y, holes)
+        comp = "metal skin" if p.cladding_material in ("aluminium", "steel") else "cladding"
+        xz("Cladding", comp, p.cladding_material, clad, y - p.cladding, y, holes)
     if p.lining > 0:
         lin = layer_outline(p, -p.lining_inset, 0.0, p.slope_in * p.lining)
         xz("Lining", "lining", p.lining_material, lin, d, d + p.lining, holes)
@@ -176,7 +178,7 @@ def build(p):
 
     # Checks.
     for o in doors:
-        if o.width < 32 * IN - 1:
+        if o.width < 32 * IN - 1 and p.house_checks:
             m.findings.append(Finding(WARN, f"{p.name}: door {o.width:.0f} mm wide; the guide asks for a "
                                       f"standard width so furniture and appliances get in.", "door width",
                                       f"{LOUCHE}, p. 34", "book"))

@@ -293,6 +293,65 @@ class TinyHouseCommand:
         _fit()
 
 
+class PopTopCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "Pop-top caravan",
+                "ToolTip": "A box caravan under a lifting roof (rigid roof, fabric sides, gas struts, "
+                "actuators or scissors) on its own small chassis, built from the house parts. "
+                "RoofRaised on the house shows it up; the check counts it lowered"}
+
+    def IsActive(self):
+        return True
+
+    def Activated(self):
+        from PySide import QtGui
+        from . import house_feature as HF
+        from . import tinyhouse as TH
+        names = list(TH.POPTOPS)
+        name, ok = QtGui.QInputDialog.getItem(Gui.getMainWindow(), "Pop-top caravan", "Size", names, 0, False)
+        if not ok:
+            return
+        chassis, house = TH.POPTOPS[name]
+        doc = App.ActiveDocument or App.newDocument("PopTop")
+        doc.openTransaction("Pop-top caravan")
+        ck = _check()
+        if ck is None:
+            _g, _ch, ck = features.make_trailer(doc, profile="SE", **chassis)
+        h, parts, ops = HF.make_house(ck.Chassis, doc, **house)
+        h.Label = name.split(",")[0]
+        ck.Parts = list(ck.Parts) + [h] + parts
+        grp = doc.addObject("App::DocumentObjectGroup", "Caravan")
+        grp.addObjects([h] + parts)
+        og = doc.addObject("App::DocumentObjectGroup", "Openings")
+        og.addObjects(ops)
+        grp.addObject(og)
+        _group_with(ck, [grp])
+        doc.recompute()
+        doc.commitTransaction()
+        _fit()
+
+
+class RoofLiftCommand:
+    def GetResources(self):
+        return {"Pixmap": ICON, "MenuText": "Raise or lower the roof",
+                "ToolTip": "Switch a house with a lifting roof between travel (lowered, used by the "
+                "checks) and camp (raised)"}
+
+    def IsActive(self):
+        h = _house()
+        return h is not None and h.RoofType == "Lifting"
+
+    def Activated(self):
+        h = _house()
+        h.Document.openTransaction("Roof lift")
+        h.RoofRaised = not h.RoofRaised
+        from . import house_feature as HF
+        for part in HF.house_parts(h):
+            part.touch()
+        h.Document.recompute()
+        h.Document.commitTransaction()
+
+
 class WallCommand:
     def GetResources(self):
         return {"Pixmap": ICON, "MenuText": "Stud wall",
@@ -466,6 +525,8 @@ class FittingCommand:
 Gui.addCommand("Trailer_Fitting", FittingCommand())
 Gui.addCommand("Trailer_Equipment", EquipmentCommand())
 Gui.addCommand("Trailer_TinyHouse", TinyHouseCommand())
+Gui.addCommand("Trailer_PopTop", PopTopCommand())
+Gui.addCommand("Trailer_RoofLift", RoofLiftCommand())
 Gui.addCommand("Trailer_Wall", WallCommand())
 Gui.addCommand("Trailer_Opening", OpeningCommand())
 Gui.addCommand("Trailer_Bill", BillCommand())

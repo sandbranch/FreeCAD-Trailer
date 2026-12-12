@@ -18,7 +18,8 @@ class TrailerWorkbench(Gui.Workbench):
         cmds = ["Trailer_New", "Trailer_Equipment", "Trailer_PointMass", "Trailer_AddParts",
                 "Trailer_PlaceAxle", "Trailer_Report"]
         bodies = ["Trailer_Teardrop", "Trailer_Hatch", "Trailer_SheetLayout"]
-        house = ["Trailer_TinyHouse", "Trailer_Wall", "Trailer_Opening", "Trailer_Fitting"]
+        house = ["Trailer_TinyHouse", "Trailer_PopTop", "Trailer_RoofLift", "Trailer_Wall", "Trailer_Opening",
+                 "Trailer_Fitting"]
         tools = ["Trailer_Interference", "Trailer_Bill"]
         self.appendToolbar("Trailer", cmds)
         self.appendToolbar("Trailer bodies", bodies)

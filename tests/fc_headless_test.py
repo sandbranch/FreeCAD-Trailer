@@ -455,6 +455,42 @@ try:
     lines = HF.bill(parts9 + [rd, sl])
     check(any("roof deck" in ln for ln in lines), "bill with the roof deck")
 
+    # ------------------------------------------- lifting roof (B1) on box caravans
+    for k10, (name10, mech10) in enumerate([("Kei-size pop-top, 3.4 x 1.47 m", "Gas struts"),
+                                            ("Pop-top caravan, 4.3 x 1.9 m", "Actuators"),
+                                            ("Pop-top caravan, 4.3 x 1.9 m", "Scissors")]):
+        chv, hov = TH.POPTOPS[name10]
+        doc10 = App.newDocument(f"PopTop{k10}")
+        _g10, ch10, ck10 = features.make_trailer(doc10, profile="SE", **chv)
+        h10, parts10, _ops10 = HF.make_house(ch10, doc10, **dict(hov, LiftMechanism=mech10))
+        ck10.Parts = [h10] + parts10
+        doc10.recompute()
+        what = f"{name10.split(',')[0]}, {mech10.lower()}"
+        solids_ok(parts10, what + " lowered")
+        il = interference.check_lines(ck10)
+        check(il == ["No solids overlap."], f"{what} lowered: no overlaps {il[:4]}")
+        a10 = ck10.Proxy.analysis(ck10)[0]
+        roof10 = [p for p in parts10 if p.Role == "Roof"][0]
+        z_down = roof10.Shape.BoundBox.ZMax
+        check(abs(a10.design.height - z_down) < 1e-6, f"{what}: the check's height is the lowered roof's")
+        h10.RoofRaised = True
+        for p in parts10:
+            p.touch()
+        doc10.recompute()
+        solids_ok(parts10, what + " raised")
+        check(abs(roof10.Shape.BoundBox.ZMax - z_down - h10.Lift.Value) < 1e-6, f"{what}: the roof rises its lift")
+        il = interference.check_lines(ck10)
+        check(il == ["No solids overlap."], f"{what} raised: no overlaps {il[:4]}")
+        b10 = ck10.Proxy.analysis(ck10)[0]
+        check(abs(b10.design.height - a10.design.height) < 1e-6 and
+              abs(b10.design.unladen_mass - a10.design.unladen_mass) < 1e-6, f"{what}: the check keeps the roof lowered")
+        log(what, "unladen", round(a10.design.unladen_mass), "kg, height", round(a10.design.height), "raised",
+            round(roof10.Shape.BoundBox.ZMax), "width", round(a10.design.width))
+        if k10 == 0:
+            check(abs(a10.design.height - 1905) < 15 and a10.design.width <= 1480,
+                  f"kei pop-top {a10.design.height:.0f} mm high (the maker's 1905) and {a10.design.width:.0f} mm "
+                  f"wide (kei limit 1480)")
+
     log("TRAILER_HEADLESS_OK")
 except Exception:
     log(traceback.format_exc())

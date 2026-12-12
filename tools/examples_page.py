@@ -224,7 +224,7 @@ for ex in houses:
         f'<figcaption>{E(cap)}</figcaption></figure>'
         for (f, w, h), cap in [(imgs[k], c) for k, c in
                                (("3d", "Front and left side"), ("right", "Rear and the door side"),
-                                ("camp", "Camp: folded parts down or up"),
+                                ("camp", "Camp: roof raised, folded parts down or up"),
                                 ("xray", "X-ray: framing, loft and equipment"), ("side", "Side view"))
                                if k in imgs])
     house_cards.append(f'''
@@ -271,8 +271,8 @@ hero, hw, hh = crop("book_camp.png", 10)
 page = f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trailer examples: teardrops and tiny houses</title>
-<meta name="claude:search" content="A gallery of four example teardrop trailers and eight tiny houses on wheels designed in the FreeCAD Trailer workbench, each rendered in 3D with the hatch open, an X-ray of the framing and a side view. Every example lists its mass by part, nose and axle loads, the plywood cutting plan and how it fares against trailer rules in Sweden, Germany, Great Britain, New South Wales and California. Like a product catalogue page or a build log.">
+<title>Trailer examples: teardrops, pop-tops and tiny houses</title>
+<meta name="claude:search" content="A gallery of four example teardrop trailers, two pop-top caravans and eight tiny houses on wheels designed in the FreeCAD Trailer workbench, each rendered in 3D with the hatch open, an X-ray of the framing and a side view. Every example lists its mass by part, nose and axle loads, the plywood cutting plan and how it fares against trailer rules in Sweden, Germany, Great Britain, New South Wales and California. Like a product catalogue page or a build log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -320,8 +320,8 @@ ul.fl{{padding-left:1.1em;margin:0}}ul.fl li.ok::marker,ul.fl li.info::marker{{c
 </style></head><body>
 <header class="band"><div class="wrap hero">
  <div>
-  <h1>Teardrops and tiny houses, drawn, weighed and checked</h1>
-  <p>Four teardrops, each a single profile curve on a chassis, and {len(houses)} tiny houses built from separate parts, all in the FreeCAD Trailer workbench. It weighs every part, places the axles and checks the result against the rules of five countries and states.</p>
+  <h1>Teardrops, pop-tops and tiny houses, drawn, weighed and checked</h1>
+  <p>Four teardrops, each a single profile curve on a chassis, and {len(houses)} houses and box caravans built from separate parts, all in the FreeCAD Trailer workbench. It weighs every part, places the axles and checks the result against the rules of five countries and states.</p>
   <nav>{nav}</nav>
  </div>
  <img src="{hero}" width="{hw}" height="{hh}" alt="The book's teardrop with its galley hatch open">
@@ -333,14 +333,14 @@ ul.fl{{padding-left:1.1em;margin:0}}ul.fl li.ok::marker,ul.fl li.info::marker{{c
 </div></section>
 {''.join(cards)}
 <section class="band cmp" id="houses"><div class="wrap">
- <h2>Tiny houses, built from parts</h2>
- <p>Each house is a subfloor, two wheel well boxes, four stud walls, a roof (gable, shed, arched or gambrel, with shed dormers on a gable) and a loft with its guard rail, each its own object on a deck trailer or over a gooseneck. They are fitted out from the fitted parts (ladder, ship's ladder or stairs, counters, benches, a fold-down porch, a roof deck) and equipment from a catalogue of real products. The checks include the appendix's ceiling heights and loft area. Empty weight, trailer included:</p>
+ <h2>Tiny houses and pop-tops, built from parts</h2>
+ <p>Each house is a subfloor, two wheel well boxes, four stud walls, a roof (gable, shed, arched or gambrel, with shed dormers on a gable) and a loft with its guard rail, each its own object on a deck trailer or over a gooseneck. They are fitted out from the fitted parts (ladder, ship's ladder or stairs, counters, benches, a fold-down porch, a roof deck) and equipment from a catalogue of real products. The checks include the appendix's ceiling heights and loft area. The same parts with thin walls (battens, foam, an aluminium skin) and a lifting roof make the two box caravans at the end: the roof panel rises level on gas struts or actuators with fabric between, and the check counts it lowered. Empty weight, trailer included:</p>
  {house_rows}
- <p>These are lighter than Morrison's rule of thumb (400 to 600 lb per foot with the trailer, 595 to 893 kg/m), and the check says so: interior walls, most of the furniture, the deck boards and the plumbing are not drawn yet. The tow vehicle is an example heavy pickup (6 800 kg braked towing), not a real model's figures. At 2.58 m over the tyres the trailers suit the US 8'6" limit, not Europe's 2.50 to 2.55 m.</p>
+ <p>These are lighter than Morrison's rule of thumb (400 to 600 lb per foot with the trailer, 595 to 893 kg/m), and the check says so: interior walls, most of the furniture, the deck boards and the plumbing are not drawn yet. The tow vehicle is an example heavy pickup (6 800 kg braked towing), not a real model's figures; the caravans are checked behind example small cars, first against Sweden's rules. At 2.58 m over the tyres the houses suit the US 8'6" limit, not Europe's 2.50 to 2.55 m.</p>
 </div></section>
 {''.join(house_cards)}
 <footer class="band"><div class="wrap">
- <p>Built and rendered with FreeCAD 26.3 by <code>tools/make_examples.sh</code> in the FreeCAD-Trailer repository, 2026-12-11. Teardrop defaults and body checks from The Handmade Teardrop Trailer (Berger, 2019); house defaults and checks from the Tiny House Design and Construction Guide (Louche, 2014) and Idiot's Guides: Tiny House (Morrison, 2017); stair, ladder, loft guard, ceiling height and loft area checks from the IRC tiny house appendix (as adopted in New Jersey, California and Washington), ship's ladder and guard rules from IRC R311.7.12 and R312.1 (California R318.7.13 and R321.1), gooseneck pin weight and bed rail guidance from etrailer.com and stove clearances from NFPA 211 as published by the Maine Fire Marshal; rules from the researched profiles, each with its source in the full report. The checks are a design aid, not an approval: that stays with the inspection in each country. Running gear and fittings are placeholders: 50 kg an axle and 20 kg on the teardrops, 120 kg an axle and 40 kg on the houses.</p>
+ <p>Built and rendered with FreeCAD 26.3 by <code>tools/make_examples.sh</code> in the FreeCAD-Trailer repository, 2026-12-12. Teardrop defaults and body checks from The Handmade Teardrop Trailer (Berger, 2019); house defaults and checks from the Tiny House Design and Construction Guide (Louche, 2014) and Idiot's Guides: Tiny House (Morrison, 2017); stair, ladder, loft guard, ceiling height and loft area checks from the IRC tiny house appendix (as adopted in New Jersey, California and Washington), ship's ladder and guard rules from IRC R311.7.12 and R312.1 (California R318.7.13 and R321.1), gooseneck pin weight and bed rail guidance from etrailer.com, gas strut and actuator lengths from Suspa's and LINAK's data sheets, pop-top sizes from the makers' figures in the surveys, and stove clearances from NFPA 211 as published by the Maine Fire Marshal; rules from the researched profiles, each with its source in the full report. The checks are a design aid, not an approval: that stays with the inspection in each country. Running gear and fittings are placeholders: 50 kg an axle and 20 kg on the teardrops, 120 kg an axle and 40 kg on the houses, 50 to 80 kg an axle on the caravans.</p>
 </div></footer>
 </body></html>
 '''

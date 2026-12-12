@@ -60,6 +60,9 @@ MATERIALS = {
         Material("acrylic", "Acrylic glass (PMMA)", 1160.0,
                  FREECAD_CARDS + ": Acrylic-Glass-Generic", "checked"),
         Material("glass", "Glass", 2520.0, FREECAD_CARDS + ": Glass-Generic", "checked"),
+        Material("acrylic_canvas", "Acrylic canvas (awning and pop-top fabric)", 483.0,
+                 "Dickson Orchestra data sheet: 290 g/m2, 0.60 mm thick (+/-5 %), so 483 kg/m3 "
+                 "(https://dickson-constant.com/en/orchestra-lin-8904.html, read 2026-12-12)", "checked"),
     ]
 }
 

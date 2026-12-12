@@ -33,6 +33,12 @@ TOW = {"TowKerbMass": 2700.0, "TowGrossMass": 4000.0, "TowMaxBraked": 6800.0, "T
 TOW_GOOSE = dict(TOW, TowMaxNose=1800.0, TowMaxBraked=9000.0, TowGrossMass=5000.0, TowCabToPin=1400.0,
                  TowBedRailHeight=1400.0)
 
+# Small cars for the caravans: example inputs, not a real model's figures.
+TOW_SMALL = {"TowKerbMass": 1500.0, "TowGrossMass": 1950.0, "TowMaxBraked": 1200.0, "TowMaxUnbraked": 750.0,
+             "TowMaxNose": 75.0, "TowWidth": 1700.0, "TowLengthToBall": 4000.0}
+TOW_SUV = {"TowKerbMass": 1700.0, "TowGrossMass": 2300.0, "TowMaxBraked": 2000.0, "TowMaxUnbraked": 750.0,
+           "TowMaxNose": 100.0, "TowWidth": 1850.0, "TowLengthToBall": 4600.0}
+
 FITTING = [  # (catalogue key, fill %, where): where = "left", "right" or "loft"
     ("fridge_230v_97l", 0, "left"), ("hob_induction_2zone", 0, "left"),
     ("water_tank_100l", 100, "left"), ("lifepo4_12v_100ah", 0, "right"),
@@ -124,6 +130,27 @@ EXAMPLES = [
      "exterior": [("Roof deck", {"x": 700.0, "Length": 2400, "Width": 2000, "GapPosition": 200,
                                  "GapWidth": 700})],
      "fit": FITTING},
+    {"id": "poptopkei", "title": "Kei-size pop-top caravan",
+     "text": "A box caravan to the Japanese kei size (3.4 x 1.47 x 2.0 m) from the same house parts, with thin "
+             "walls: 30 mm battens and foam, 3 mm plywood, an aluminium skin. The roof panel rises 450 mm "
+             "level on four gas struts, fabric between, so a room 1.38 m high when travelling stands 1.83 m "
+             "inside at camp. The check counts the roof lowered: 1908 mm high against the maker's 1905.",
+     "poptop": "Kei-size pop-top, 3.4 x 1.47 m", "chassis": {}, "house": {},
+     "profile": "SE", "tow": TOW_SMALL, "nose": 0.065, "raise": True,
+     "interior": [("Counter", "left", 750, {"Width": 450, "Height": 750}, ["hob_induction_2zone"])],
+     "fit": [("coolbox_compressor_40l", 0, "right"), ("lifepo4_12v_100ah", 0, "right"),
+             ("jerrycan_20l", 100, "right")]},
+    {"id": "poptop43", "title": "4.3 m pop-top caravan on actuators",
+     "text": "A European-size pop-top (4.3 x 1.9 x 2.18 m, as an aluminium box caravan) with braked running "
+             "gear. Two electric actuators lift the roof 450 mm, giving 2.05 m inside. Their built-in length "
+             "(stroke plus 250 mm) puts the lower mounts 650 mm above the floor, which the counter and benches "
+             "must leave clear.",
+     "poptop": "Pop-top caravan, 4.3 x 1.9 m", "chassis": {}, "house": {},
+     "profile": "SE", "tow": TOW_SUV, "nose": 0.065, "raise": True,
+     "interior": [("Counter", "left", 1000, {"SinkWidth": 300, "SinkPosition": 40, "Width": 500},
+                   ["hob_induction_2zone"]),
+                  ("Box", "right", 950, {"Height": 450, "Width": 500}, [])],
+     "fit": [("fridge_builtin_45l", 0, "left"), ("jerrycan_20l", 100, "left")]},
 ]
 
 # ONLY=id1,id2 rebuilds just those and keeps the others in houses.json.
@@ -339,15 +366,17 @@ try:
     built = []
     for ex in EXAMPLES:
         doc = App.newDocument("Ex_" + ex["id"])
-        values = dict(TH.CHASSIS_PRESET)
+        base, hvals = TH.POPTOPS[ex["poptop"]] if ex.get("poptop") else (TH.CHASSIS_PRESET, {})
+        values = dict(base)
         values.update(ex["chassis"])
-        grp, ch, ck = F.make_trailer(doc, profile="US-CA", **values)
+        main = ex.get("profile", "US-CA")
+        grp, ch, ck = F.make_trailer(doc, profile=main, **values)
         for k, v in ex.get("tow", TOW).items():
             setattr(ck, k, v)
         nose = ex.get("nose", 0.12)
-        house, parts, ops = HF.make_house(ch, doc, **ex["house"])
+        house, parts, ops = HF.make_house(ch, doc, **{**hvals, **ex["house"]})
         ck.Parts = [house] + parts
-        ck.AlsoCheck = ["SE", "DE", "GB", "AU-NSW"]
+        ck.AlsoCheck = [p for p in ["US-CA", "SE", "DE", "GB", "AU-NSW"] if p != main]
         doc.recompute()
         door = [o for o in ops if o.Kind == "door"][0]
         eqs = []
@@ -355,6 +384,7 @@ try:
         # place the axle, put the door and the equipment clear of the
         # wells, and again until nothing moves into anything.
         for _round in range(4):
+            log("start", ex["id"], "round", _round)
             F.place_axle(ck, nose)
             doc.recompute()
             lay = HF.house_layout(house)
@@ -364,20 +394,43 @@ try:
             dflt = TH.default_openings(lay.length, hp.width - 2 * hp.stud_depth, hp.eave, max(front, lay.upper),
                                        lay.well_spans, lay.step, lay.upper)
             door.Position = [o for o in dflt["Wall right"] if o.kind == "door"][0].u
+            # A short wall may have no room left beside the door: drop the window.
+            # The right wall's window follows the door (or goes, on a short wall).
+            names = {o.name: o for o in dflt["Wall right"]}
+            for wall in parts:
+                if wall.Role == "Wall right":
+                    keep = [o for o in wall.Openings if o.Kind == "door" or o.Label.replace("_", " ") in names]
+                    for o in keep:
+                        if o.Kind == "window":
+                            o.Position = names[o.Label.replace("_", " ")].u
+                    if len(keep) != len(wall.Openings):
+                        wall.Openings = keep
             for e in eqs:
                 doc.removeObject(e.Name)
             eqs = fit_out(doc, house, ex["fit"], ex.get("access", "Ladder"), ex.get("interior", ()),
                           ex.get("upper_access"))
+            log("  fitted", len(eqs))
             eqs += exterior(doc, house, ex.get("exterior", ()))
             ck.Parts = [house] + parts + eqs
             doc.recompute()
             F.place_axle(ck, nose)
             doc.recompute()
+            log("  checking")
             clash = interference.check_lines(ck)
             if clash == ["No solids overlap."] and "door swing zone" not in ck.Report and "openings overlap" not in ck.Report \
                     and "stove clearance zone" not in ck.Report:
                 break
             log("round", _round, ex["id"], clash[:2])
+        if ex.get("raise"):  # the camp state must be clear too
+            house.RoofRaised = True
+            for p in parts:
+                p.touch()
+            doc.recompute()
+            log("raised", ex["id"], interference.check_lines(ck)[:3])
+            house.RoofRaised = False
+            for p in parts:
+                p.touch()
+            doc.recompute()
         a, prof, tow = ck.Proxy.analysis(ck)
         rows = []
         for pid, p in rules.profiles().items():
@@ -408,11 +461,12 @@ try:
             "length": a.design.length, "width": a.design.width, "height": a.design.height,
             "gross": ch.GrossRating, "groups": dict(a.groups), "components": comps,
             "stack": house.StackUp, "nose_target": nose * 100, "coupling": ch.Coupling,
-            "camp": bool(ex.get("exterior")), "findings": [[f.level, f.text, f.source] for f in hfind + pfind],
+            "camp": bool(ex.get("exterior") or ex.get("raise")), "main": main, "findings": [[f.level, f.text, f.source] for f in hfind + pfind],
             "bill": HF.bill(parts), "clash": clash, "countries": rows, "report": ck.Report,
         })
         ex["doc"], ex["house"], ex["parts"], ex["ch"] = doc, house, parts, ch
         ex["deploy"] = [e for e in eqs if getattr(e, "Kind", "") in ("Porch", "Roof deck")]
+        ex["raise_obj"] = house if ex.get("raise") else None
         log("built", ex["id"], f"{a.unladen.mass:.0f}", ck.Status, clash[0])
     if ONLY and os.path.exists(os.path.join(OUT, "houses.json")):
         old = json.load(open(os.path.join(OUT, "houses.json")))
@@ -453,27 +507,36 @@ def shoot():
                 cam.nearDistance.setValue(50.0)
                 cam.farDistance.setValue(200000.0)
 
-            k = span / 6096
-            look((xc - 7200 * k, -8200 * k, 5200), (xc - 300, 0, 1900))
+            k = max(span / 6096, 0.55)
+            v = min(1.0, max(k, 0.6))  # lower eye and target for a small caravan
+            look((xc - 7200 * k, -8200 * k, 5200 * v), (xc - 300 * k, 0, 1900 * v))
             save(view, f"{ex['id']}_3d.png")
-            look((xc + 6200 * k, 8600 * k, 4600), (xc, 0, 1900))
+            look((xc + 6200 * k, 8600 * k, 4600 * v), (xc, 0, 1900 * v))
             save(view, f"{ex['id']}_right.png")
             for p in parts:
                 p.XRay = True
             doc.recompute()
-            look((xc - 5200 * k, -8400 * k, 4600), (xc, 0, 1700))
+            look((xc - 5200 * k, -8400 * k, 4600 * v), (xc, 0, 1700 * v))
             save(view, f"{ex['id']}_xray.png")
             for p in parts:
                 p.XRay = False
             doc.recompute()
-            if ex.get("deploy"):
+            if ex.get("deploy") or ex.get("raise_obj"):
                 for e in ex["deploy"]:
                     e.Deployed = True
+                if ex.get("raise_obj"):
+                    ex["raise_obj"].RoofRaised = True
+                    for p in parts:
+                        p.touch()
                 doc.recompute()
-                look((xc + 7400 * k, -7600 * k, 5600), (xc + 600 * k, 0, 1900))
+                look((xc + 7400 * k, -7600 * k, 5600 * v), (xc + 600 * k, 0, 1900 * v))
                 save(view, f"{ex['id']}_camp.png")
                 for e in ex["deploy"]:
                     e.Deployed = False
+                if ex.get("raise_obj"):
+                    ex["raise_obj"].RoofRaised = False
+                    for p in parts:
+                        p.touch()
                 doc.recompute()
             view.setCameraType("Orthographic")
             view.viewFront()

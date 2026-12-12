@@ -29,7 +29,8 @@ GABLE = "Gable"
 SHED = "Shed"
 GAMBREL = "Gambrel"
 ARCHED = "Arched"
-ROOFS = [GABLE, SHED, GAMBREL, ARCHED]
+LIFTING = "Lifting"  # a level pop-top (poptop.py)
+ROOFS = [GABLE, SHED, GAMBREL, ARCHED, LIFTING]
 #: Arched roof: rise at most this share of the half width, so the eaves
 #: are no steeper than 2 in 1 (the circle's slope at the wall is
 #: hw / (r - rise); 2 at rise = 0.618 hw).
@@ -267,6 +268,34 @@ class RoofParams:
     dormer: dict = None  # side -> eave in one segment (set by segments())
     cheek: tuple = (15 / 32 * IN, 3.5 * IN, 3 / 8 * IN)  # dormer cheek: sheathing, framing, lining
 
+    # Lifting roof (kind LIFTING, poptop.py): a flat panel that rises level.
+    lift: float = 450.0  # mm the panel rises (makers: 400 to 550)
+    raised: bool = False  # camp state
+    seal: float = 10.0  # gap for the seal between the wall tops and the panel lowered (estimate)
+    mechanism: str = "Gas struts"  # poptop.MECHANISMS
+    units: int = 0  # struts or actuators, in pairs; 0 = 4 struts or 2 actuators
+    stroke: float = 0.0  # 0 = the lift
+    unit_force: float = 0.0  # N a unit (0 = not given)
+    unit_mass: float = 0.0  # kg a unit (0 = estimate)
+    unit_body: float = 0.0  # body section (0 = poptop.SECTION), rod section below
+    unit_rod: float = 0.0
+    arm: float = 0.0  # scissor arm, pivot to pivot (0 = 60 degrees raised)
+    skin_out: float = 1.0  # panel: aluminium outer skin (estimate)
+    core: float = 30.0  # panel: foam core in an edge frame (estimate)
+    skin_in: float = 4.0  # panel: plywood inner skin, the ceiling (estimate)
+    edge: float = 30.0  # panel edge frame width (estimate)
+    skirt: float = 60.0  # skirt down past the wall tops, outside the facing (estimate)
+    skirt_t: float = 1.5  # (estimate)
+    skirt_gap: float = 5.0  # skirt to the wall facing (estimate)
+    facing: float = 0.0  # wall sheathing and cladding outside the framing
+    wall: float = 3.5 * IN  # wall framing depth
+    lining: float = 3 / 8 * IN  # wall lining
+    floor_finish: float = 0.0  # z of the finished floor (standing height)
+    standing: float = 1900.0  # standing height wanted with the roof raised (design target)
+    fabric: str = "acrylic_canvas"
+    fabric_t: float = 0.6  # Dickson Orchestra data sheet
+    bundle: float = 80.0  # folded fabric band's height under the panel (estimate)
+
     @property
     def slope(self):
         """Gable and shed: the one slope. Other roofs: the slope at the eaves."""
@@ -280,6 +309,10 @@ class RoofParams:
         eave end to the right one (local, z from the deck)."""
         hw, ye = self.width / 2, self.width / 2 + self.overhang
         z0 = self.floor_top + self.eave
+        if self.kind == LIFTING:
+            ye = hw + self.facing + self.skirt_gap + self.skirt_t
+            z = z0 + self.seal + (self.lift if self.raised else 0.0)
+            return [(-ye, z), (ye, z)]
         if self.kind == SHED:
             t = self.rise / self.width if self.width > 0 else 0.0
             return [(-ye, z0 + (hw - ye) * t), (ye, z0 + (ye + hw) * t)]
@@ -366,6 +399,8 @@ class RoofParams:
 
     def top(self, y):
         """z of the roof's top surface at y."""
+        if self.kind == LIFTING:
+            return self.bottom(y) + self.skin_in + self.core + self.skin_out
         return self.at(y, self.depth + self.sheathing + self.roofing)
 
     def high_wall(self, stud_depth):
@@ -482,6 +517,9 @@ def _cheek(p, m, low, high, sd, x_out, x_in, name):
 
 
 def build_roof(p):
+    if p.kind == LIFTING:
+        from . import poptop
+        return poptop.build(p)
     m = PartModel(p.name)
     hw, s, L = p.width / 2, p.rafter, p.length
     ye = hw + p.overhang

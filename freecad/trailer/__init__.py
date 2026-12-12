@@ -12,4 +12,4 @@ Coordinates, used everywhere (millimetres, kilograms):
   z: up, 0 on the road.
 """
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"

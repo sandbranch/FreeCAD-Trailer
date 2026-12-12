@@ -65,6 +65,8 @@ HOUSE_PROPS = [
     ("FloorSheathing", "floor_sheathing", "Length", "Floor", "Subfloor plywood"),
     ("FinishFloor", "finish", "Length", "Floor", "Finish floor inside the walls; 0 = none"),
     ("WellClearance", "well_clearance", "Length", "Floor", "Tyre to wheel well box, all round"),
+    ("Caravan", "caravan", "Bool", "Size", "A box caravan: the tiny house books' checks (mass per length, "
+     "brakes, door width) are left out"),
     ("LoftLength", "loft_length", "Length", "Loft", "Along the house; 0 = no loft"),
     ("LoftAtFront", "loft_at_front", "Bool", "Loft", "Loft at the front end, else at the rear"),
     ("RoomUnderLoft", "room_under", "Length", "Loft", "Finished floor to the loft joists"),
@@ -74,6 +76,13 @@ HOUSE_PROPS = [
     ("DormerStart", "dormer_start", "Length", "Dormer", "Shed dormer (gable roofs) from here along the house"),
     ("DormerEnd", "dormer_end", "Length", "Dormer", "... to here (the house length: through the end wall)"),
     ("DormerEave", "dormer_eave", "Length", "Dormer", "Raised side wall's height above the subfloor"),
+    ("Lift", "lift", "Length", "Lifting roof", "How far a lifting roof rises (makers: 400 to 550 mm)"),
+    ("RoofRaised", "roof_raised", "Bool", "Lifting roof",
+     "Camp state: the roof up. The trailer check always counts it lowered"),
+    ("LiftUnits", "lift_units", "Integer", "Lifting roof", "Gas struts or actuators, in pairs; 0 = 4 struts or 2 "
+     "actuators"),
+    ("LiftForce", "lift_force", "Float", "Lifting roof", "N a strut or actuator; 0 = not given"),
+    ("StandingHeight", "standing", "Length", "Lifting roof", "Floor to the roof, raised, that you want"),
 ]
 HOUSE_ENUMS = [
     ("RoofType", "roof", H.ROOFS, "Roof",
@@ -83,7 +92,10 @@ HOUSE_ENUMS = [
      "Where the guard's gap is; auto: a shed roof's high side, else left"),
     ("DormerSide", "dormer_side", ["none", "left", "right", "both"], "Dormer",
      "Shed dormer on a gable roof: from the ridge down to a raised side wall"),
-    ("CladdingMaterial", "cladding_material", ["cedar", "larch", "spruce", "pine"], "Materials", "Siding"),
+    ("LiftMechanism", "lift_mechanism", ["Gas struts", "Actuators", "Scissors"], "Lifting roof",
+     "Gas struts or electric actuators at the corners, or a scissor along each side"),
+    ("CladdingMaterial", "cladding_material", ["cedar", "larch", "spruce", "pine", "aluminium"], "Materials",
+     "Siding (aluminium: a caravan's sheet skin)"),
     ("LiningMaterial", "lining_material", ["pine", "spruce", "spruce_plywood", "birch_plywood"], "Materials",
      "Wall and ceiling lining"),
     ("Insulation", "insulation", ["xps", "none"], "Materials", "Foam in floor, walls and roof"),
@@ -106,8 +118,9 @@ COLOURS = {
     "stairs": (0.82, 0.68, 0.48), "ladder": (0.45, 0.3, 0.18), "kitchen": (0.9, 0.88, 0.82),
     "furniture": (0.78, 0.7, 0.55), "porch deck": (0.62, 0.45, 0.3), "porch frame": (0.5, 0.36, 0.22),
     "roof deck": (0.62, 0.45, 0.3), "roof deck guard": (0.45, 0.3, 0.18),
+    "fabric": (0.82, 0.78, 0.66), "mechanism": (0.25, 0.25, 0.28), "metal skin": (0.78, 0.8, 0.82),
 }
-SEE_THROUGH = ("cladding", "sheathing", "lining", "roofing", "roof", "insulation")
+SEE_THROUGH = ("cladding", "metal skin", "sheathing", "lining", "roofing", "roof", "insulation")
 
 
 def _val(v, kind):
@@ -172,8 +185,11 @@ def openings_of(wall):
     return out
 
 
-def house_layout(house, built=False):
+def house_layout(house, built=False, travel=False):
+    """The house's layout; travel=True lowers a lifting roof (the check's state)."""
     hp = house_params(house)
+    if travel:
+        hp.roof_raised = False
     hp.openings = {}
     for part in house_parts(house):
         if part.Role in TH.WALLS:
@@ -228,7 +244,8 @@ class TinyHouse:
         total = sum(i.mass for i in cm.mass_items)
         for part in house_parts(obj):
             total += sum(i.mass for i in part.Proxy.mass_items(part))
-        out.append(TH.mass_per_length_finding(total, lay.length))
+        if not lay.params.caravan:
+            out.append(TH.mass_per_length_finding(total, lay.length))
         return out
 
     def mass_items(self, obj):
@@ -276,8 +293,9 @@ class HousePart:
     def onDocumentRestored(self, obj):
         self.setup(obj)
 
-    def placed(self, obj):
-        """The PlacedPart with its model built, or None."""
+    def placed(self, obj, travel=False):
+        """The PlacedPart with its model built, or None; travel=True lowers
+        a lifting roof."""
         if obj.House is None:
             if obj.Role not in TH.WALLS:
                 return None
@@ -285,7 +303,7 @@ class HousePart:
                                  rise=obj.WallRise.Value, openings=openings_of(obj), name=obj.Label)
             pp = TH.PlacedPart(obj.Role, p, None)
         else:
-            lay = house_layout(obj.House)
+            lay = house_layout(obj.House, travel=travel)
             pp = lay.parts.get(obj.Role)
             if pp is None:
                 return None
@@ -318,21 +336,21 @@ class HousePart:
         return lambda c: tuple(pl.multVec(App.Vector(*c)))
 
     def mass_items(self, obj):
-        pp = self.placed(obj)
+        pp = self.placed(obj, travel=True)
         if pp is None:
             return []
         return P.mass_items(pp.model.pieces, prefix=obj.Label + ": ", group=obj.Label,
                             transform=self._xf(obj))
 
     def extent(self, obj):
-        pp = self.placed(obj)
+        pp = self.placed(obj, travel=True)
         if pp is None:
             return None
         e = P.extent(pp.model.pieces, transform=self._xf(obj))
         return report.Extent(*e) if e else None
 
     def findings(self, obj):
-        pp = self.placed(obj)
+        pp = self.placed(obj, travel=True)
         return pp.model.findings if pp else []
 
     def model(self, obj):

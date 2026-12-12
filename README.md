@@ -6,9 +6,9 @@ the body on it, and checks the design as you work: total mass against the
 licence and brake limits, axle position and nose load from the centre of
 gravity, side-to-side balance, and the size limits of your country.
 
-Version 0.5: the trailer core (ball or gooseneck coupling), the teardrop
-body, the stud-framed tiny house with dormers, and fitted parts inside and
-out.
+Version 0.6: the trailer core (ball or gooseneck coupling), the teardrop
+body, the stud-framed tiny house with dormers, a lifting roof (pop-top) on
+box caravans built from the same parts, and fitted parts inside and out.
 
 **Trailer core.** A chassis (frame of rectangular hollow sections, A-frame or
 single drawbar, one to three axles, wheels, coupling), point masses for
@@ -67,6 +67,21 @@ the mass per metre against Morrison's rule of thumb, and against the US
 tiny house appendix to the IRC: the loft guard's height, ceiling heights
 (6'8" in the room, 6'4" for a kitchen or bath under the loft), and the loft's
 area and size counted only where its ceiling is high enough.
+
+**Lifting roof (pop-top).** Roof type "Lifting": a rigid roof panel
+(aluminium skin, foam core in an edge frame, plywood ceiling) that rises
+level off the walls, fabric sides between, lifted by gas struts or
+electric actuators at the corners or a scissor along each side. RoofRaised
+(or "Raise or lower the roof") shows camp; the check always counts the
+roof lowered, so the travel height is what the envelope sees. It checks
+the standing height raised against the one you want, the struts' or
+actuators' closed length against the wall (from Suspa's and LINAK's data
+sheets), the force a strut must give, and the scissor arms' reach. "Pop-top
+caravan" builds one on its own small chassis from the house parts with thin
+walls (battens, foam, plywood, an aluminium skin): a kei-size box (3.4 x
+1.47 m, 1.9 m high, as a Japanese maker's) or a 4.3 m European one. The
+Caravan switch leaves out the tiny house books' checks. Sources in
+[docs/poptop-sources.md](docs/poptop-sources.md).
 
 **Fitted parts.** "Fitted part" adds storage stairs (plywood boxes, with a
 landing platform as an option), a loft ladder, a ship's ladder (stringers,

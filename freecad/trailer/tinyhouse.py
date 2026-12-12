@@ -22,7 +22,7 @@ house's place on the trailer (x of its front, z of the deck top).
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import framing as Fr
 from . import houseparts as H
@@ -37,6 +37,7 @@ LOUCHE = H.LOUCHE
 HABITABLE = 80 * IN  # 6'8": habitable space and hallways (AQ103.1)
 KITCHEN = 76 * IN  # 6'4": bathrooms, toilet rooms and kitchens (AQ103.1)
 LOFT_AREA = 35 * FT * FT  # AQ104.1.1
+LIFTING_ROOF = H.LIFTING
 
 #: A deck-between-the-wheels trailer for a 20 ft house (Morrison pp. 138-139
 #: "car hauler"; Louche p. 42 axles of 5000 to 5200 lb each), as chassis
@@ -48,6 +49,35 @@ CHASSIS_PRESET = {
     "AxleCount": 2, "AxleSpacing": 889.0, "AxleRating": 2360.0, "RunningGearMass": 120.0,
     "WheelDiameter": 719.0, "WheelWidth": 225.0, "WheelClearance": 25.0, "CouplingHeight": 480.0,
     "FittingsMass": 40.0, "CouplingRating": 600.0, "GrossRating": 4720.0, "Brakes": "Electric",
+}
+
+#: Box caravans under a lifting roof, as (chassis, house) property values.
+#: Sizes from the makers' figures (docs/makers/): a kei-class trailer of
+#: 3400 x 1470 x 1905 mm, 1425 mm inside, 1825 raised (CORO, Japan); a
+#: 4.28 x 1.90 x 2.18 m aluminium box with a pop-top (Crawler TRC 428,
+#: Promobil), raised 450 mm as Hunter Nature's. Frames, wall build-up
+#: (battens, foam, thin plywood, aluminium skin) and running gear are
+#: estimates.
+CARAVAN_WALLS = {
+    "RoofType": LIFTING_ROOF, "Stud": 25.0, "StudDepth": 30.0, "StudSpacing": 400.0, "Header": 60.0,
+    "WallSheathing": 3.0, "Cladding": 1.0, "CladdingMaterial": "aluminium", "Lining": 4.0,
+    "LiningMaterial": "birch_plywood", "JoistDepth": 30.0, "JoistSpacing": 400.0, "FloorSheathing": 12.0,
+    "FinishFloor": 0.0, "LoftLength": 0.0, "RafterDepth": 30.0, "Overhang": 0.0, "Rake": 0.0, "Rise": 0.0,
+    "Caravan": True,
+}
+POPTOPS = {
+    "Kei-size pop-top, 3.4 x 1.47 m": (
+        {"BoxLength": 2600.0, "BoxWidth": 1000.0, "DrawbarLength": 900.0, "FrameTop": 450.0,
+         "WheelDiameter": 580.0, "AxleCount": 1, "AxleRating": 750.0, "GrossRating": 750.0,
+         "CouplingRating": 100.0, "Brakes": "None"},
+        {**CARAVAN_WALLS, "Width": 1440.0, "EaveHeight": 1370.0, "Lift": 450.0, "LiftMechanism": "Gas struts",
+         "StandingHeight": 1800.0}),
+    "Pop-top caravan, 4.3 x 1.9 m": (
+        {"BoxLength": 3100.0, "BoxWidth": 1400.0, "DrawbarLength": 1150.0, "FrameTop": 550.0,
+         "WheelDiameter": 680.0, "WheelWidth": 205.0, "AxleCount": 1, "AxleRating": 1600.0,
+         "GrossRating": 1600.0, "CouplingRating": 150.0, "Brakes": "Overrun", "RunningGearMass": 80.0},
+        {**CARAVAN_WALLS, "Width": 1880.0, "EaveHeight": 1540.0, "Lift": 450.0, "LiftMechanism": "Actuators",
+         "StandingHeight": 1950.0}),
 }
 
 ROLES = ["Floor", "Floor upper", "Wheel well left", "Wheel well right", "Wall left", "Wall right", "Wall front",
@@ -96,6 +126,14 @@ class TinyHouseParams:
     dormer_start: float = 0.0  # along the house from its front (wall framing)
     dormer_end: float = 0.0
     dormer_eave: float = 3000.0  # raised wall's height above the subfloor
+    # Lifting roof (roof "Lifting", poptop.py)
+    lift: float = 450.0
+    roof_raised: bool = False  # camp state; the trailer check always uses travel
+    lift_mechanism: str = "Gas struts"
+    lift_units: int = 0  # 0 = 4 struts or 2 actuators
+    lift_force: float = 0.0  # N a unit; 0 = not given
+    standing: float = 1900.0  # standing height wanted, roof raised (design target)
+    caravan: bool = False  # a box caravan: the tiny house books' checks are left out
     openings: dict = None  # role -> [framing.Opening]; None = default_openings()
 
 
@@ -107,21 +145,26 @@ def default_openings(L, Wd, eave, front_loft=0.0, wells=(), front_step=0.0, uppe
     loft) or a gooseneck's raised floor. That floor stands front_step
     higher (over the first `upper` mm), so the front wall's window comes
     down with it and side windows over it sit 300 mm above it."""
-    door_x = max(L * 0.28 - 36 * IN, front_loft + 150.0)
-    for a, b in wells:  # (x0, x1) of the wheel wells: go behind them
-        if door_x < b + 150.0 and door_x + 36 * IN > a - 150.0:
+    dw = 36 * IN if L >= 4000 else 24 * IN  # a caravan's narrower door in a short box
+    door_x = max(L * 0.28 - dw, front_loft + 150.0)
+    for a, b in wells:  # (x0, x1) of the wheel wells: go behind them, or ahead when there is no room
+        if door_x < b + 150.0 and door_x + dw > a - 150.0:
             door_x = b + 150.0
+            if door_x + dw > L - 150.0 and a - 150.0 - dw >= max(150.0, front_loft + 150.0):
+                door_x = a - 150.0 - dw
     # The right wall's window: near the rear, or near the front when the
     # door is there (u runs from the rear on the right wall).
-    door_u = L - door_x - 36 * IN
+    door_u = L - door_x - dw
     win_u = L * 0.15
-    if win_u < door_u + 36 * IN + 300 and win_u + 30 * IN > door_u - 300:
+    if win_u < door_u + dw + 300 and win_u + 30 * IN > door_u - 300:
         win_u = L - 300 - 30 * IN - 150
-        if win_u < door_u + 36 * IN + 300 and win_u + 30 * IN > door_u - 300:
+        if win_u < door_u + dw + 300 and win_u + 30 * IN > door_u - 300:
             win_u = max(300.0, door_u - 300 - 30 * IN)
+    right = [Fr.Opening(door_u, 0.0, dw, 80 * IN, "door", 5.5 * IN, "Door")]
+    if win_u + 30 * IN <= door_u - 300 or win_u >= door_u + dw + 300:  # a short wall: no room beside the door
+        right.append(Fr.Opening(win_u, 900.0, 30 * IN, 42 * IN, "window", 5.5 * IN, "Window R1"))
     out = {
-        "Wall right": [Fr.Opening(door_u, 0.0, 36 * IN, 80 * IN, "door", 5.5 * IN, "Door"),
-                       Fr.Opening(win_u, 900.0, 30 * IN, 42 * IN, "window", 5.5 * IN, "Window R1")],
+        "Wall right": right,
         "Wall left": [Fr.Opening(L * 0.25, 900.0, 30 * IN, 42 * IN, "window", 5.5 * IN, "Window L1"),
                       Fr.Opening(L * 0.6, 900.0, 30 * IN, 42 * IN, "window", 5.5 * IN, "Window L2")],
         "Wall front": [Fr.Opening(Wd / 2 - 12 * IN, max(300.0, 1000.0 - front_step), 24 * IN, 36 * IN, "window",
@@ -135,6 +178,16 @@ def default_openings(L, Wd, eave, front_loft=0.0, wells=(), front_step=0.0, uppe
                 if o.kind == "window" and x0 < upper + 150.0:
                     o.v = front_step + 300.0
                     o.height = min(o.height, max(300.0, eave - o.v - o.header - 3 * 1.5 * IN - 50.0))
+    # Low walls (a box caravan under a lifting roof): every opening under
+    # the header and plates, windows from under half the wall's height.
+    for ops in out.values():
+        for o in ops:
+            room = eave - o.header - 3 * 1.5 * IN - 50.0
+            if o.v + o.height <= room:
+                continue
+            if o.kind == "window" and upper <= 0:
+                o.v = min(o.v, max(300.0, eave * 0.45))
+            o.height = max(300.0, min(o.height, room - o.v))
     return out
 
 
@@ -270,15 +323,23 @@ def layout(hp, cm):
                         rake=hp.rake, min_barge=ts + tc, roofing=hp.roofing, insulation=hp.insulation,
                         ceiling=tl, ceiling_material=hp.lining_material, inside=inside, timber=hp.timber,
                         dormers=dormer_list(hp), cheek=(ts, d, tl))
+    lifting = hp.roof == H.LIFTING
+    if lifting:
+        roof = replace(roof, lift=hp.lift, raised=hp.roof_raised, mechanism=hp.lift_mechanism,
+                       units=int(hp.lift_units), unit_force=hp.lift_force, standing=hp.standing,
+                       facing=ts + tc, wall=d, lining=tl, floor_finish=finish_top,
+                       ceiling_material="birch_plywood" if hp.lining_material.endswith("plywood") else
+                       hp.lining_material)
     t = roof.slope
     parts["Roof"] = PlacedPart("Roof", roof, Pose())
-    if hp.overhang < ts + tc + 1:
+    if hp.overhang < ts + tc + 1 and not lifting:
         findings.append(Finding(WARN, "The eaves overhang is less than the wall's sheathing and cladding: the "
                                 "rafter ends stop inside the facing.", "eaves"))
 
     common = dict(stud=s, depth=d, spacing=hp.stud_spacing, header=hp.header, sheathing=ts,
                   sheathing_drop=ft, cladding=tc, lining=tl, insulation=hp.insulation, timber=hp.timber,
-                  cladding_material=hp.cladding_material, lining_material=hp.lining_material)
+                  cladding_material=hp.cladding_material, lining_material=hp.lining_material,
+                  house_checks=not hp.caravan)
     Le = Wd - 2 * d
     hi = roof.high_wall(d) if hp.roof == H.SHED else hp.eave
     if wells:
@@ -294,6 +355,8 @@ def layout(hp, cm):
 
     def end_top(u_of_y, x):
         """End wall top line along the wall (u) from the roof profile at x."""
+        if lifting:
+            return sorted([(u_of_y(-(hw - d)), hp.eave), (u_of_y(hw - d), hp.eave)])
         pts = [(u_of_y(y), z - ft) for y, z in roof.at_x(x).points(-(hw - d), hw - d)]
         return sorted(pts)
 
@@ -335,7 +398,10 @@ def layout(hp, cm):
         parts[role] = PlacedPart(role, wp, pose)
 
     loft = None
-    if hp.loft_length > 0:
+    if lifting and hp.loft_length > 0:
+        findings.append(Finding(WARN, "No loft under a lifting roof (a pop-up bed is not modelled yet): the loft "
+                                "is left out.", "loft"))
+    if hp.loft_length > 0 and not lifting:
         x1 = L - d - tl
         x0 = max(d + tl, x1 - hp.loft_length)
         if hp.loft_at_front:
@@ -432,19 +498,28 @@ def layout(hp, cm):
                                                 f"escape window needs at most 44 in (1118 mm).", "loft egress",
                                                 f"{MORRISON}, p. 110", "book"))
         findings += loft_area_findings(roof, loft, tl)
-    findings += ceiling_findings(roof, loft, finish_top, (max(d + tl, xu), L - d - tl), hw - d - tl, tl)
+    if not lifting:
+        findings += ceiling_findings(roof, loft, finish_top, (max(d + tl, xu), L - d - tl), hw - d - tl, tl)
     findings += upper_findings
-    if not loft:
+    if lifting:
+        down = replace(roof, raised=False)
+        stack.append(("Floor to the roof panel, lowered", down.bottom(0.0) - finish_top))
+        stack.append(("Roof panel", down.top(0.0) - down.bottom(0.0)))
+        stack.append(("Highest point above the road, roof lowered (travel)", down.top(0.0) + cp.frame_top))
+        stack.append(("Lift", hp.lift))
+        peak = down.top(0.0) + hp.lift
+    elif not loft:
         stack.append(("Floor to the ceiling at its highest", roof.at(peak_y, -tl) - finish_top))
         stack.append(("Ceiling to the roof top", peak - roof.at(peak_y, -tl)))
-    stack.append(("Highest point above the road", peak + cp.frame_top))
+    stack.append(("Highest point above the road, roof raised" if lifting else "Highest point above the road",
+                  peak + cp.frame_top))
 
     # Wheels sticking out past the walls (fenders outside the house).
     tyre_out = cm.track / 2 + cp.wheel_width / 2
     if tyre_out > hw + ts + tc:
         findings.append(Finding(INFO, f"The tyres reach {tyre_out - hw - ts - tc:.0f} mm past the walls each "
                                 f"side: fenders outside the house; they count in the width.", "wheels"))
-    if not cp.brakes or cp.brakes == "None":
+    if (not cp.brakes or cp.brakes == "None") and not hp.caravan:
         findings.append(Finding(WARN, "No brakes: Morrison asks for brakes on every tiny house on wheels.",
                                 "brakes", f"{MORRISON}, pp. 79-80", "book"))
     return HouseLayout(hp, L, (xf, cp.frame_top), ft, finish_top, parts, findings, stack, xu, step)

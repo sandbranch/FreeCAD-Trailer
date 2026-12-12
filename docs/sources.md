@@ -63,6 +63,10 @@ wood stove clearances, read in public copies:
 tiny houses, read for design patterns only (never committed):
 [inspiration.md](inspiration.md).
 
+Lifting roofs (pop-tops): makers' lifts and heights from the surveys,
+gas strut and actuator lengths from Suspa's and LINAK's data sheets, pop-top
+canvas from Dickson's: [poptop-sources.md](poptop-sources.md).
+
 Not yet read, likely useful: *Tiny House Basics*,
 *Dwelling Portably* (Bert Davis), *Micro Living* (Deek Diedricksen),
 *Microshelters*, *Building Small*, *The Big Book of Small House Designs*.

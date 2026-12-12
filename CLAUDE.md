@@ -415,9 +415,62 @@ porch (folded and down) and a flat-roof house with roof deck (folded and
 up) and ship's ladder: every solid valid and equal to its piece, no
 overlaps, the check keeps folded states.
 
-**Next:** step 4 (lifting roof, B1), gable dormers, fifth wheel, alternating
-tread device, an outside ladder to a roof deck, deck boards, then a box
-caravan from the same parts (stud or sandwich walls on a narrower chassis).
+### Step 4 done (v0.6, 2026-12-12): the lifting roof (B1) on box caravans
+
+- **`poptop.py`**: roof kind LIFTING of RoofParams (so the house layout
+  puts it on any box of walls). A flat panel (aluminium skin, foam in a
+  timber edge frame, plywood ceiling; estimates) rests on the wall tops
+  over a seal gap with a skirt outside the facing; RoofParams.raised lifts
+  it `lift` mm. Fabric (acrylic canvas, Dickson data sheet) stands on the
+  wall tops raised and lies folded in a band under the panel inside the
+  lining for travel (same volume, so the same mass). Mechanisms: gas
+  struts or actuators at the corners (pairs along the sides for more),
+  their closed length from Suspa 16-4 (stroke + 52/58 mm) and LINAK LA36
+  (stroke + 200/250 mm); or a scissor each side, arms 60 degrees raised.
+- **Checks:** standing height raised against StandingHeight (a design
+  target, makers 1825 to 2083 mm); lower mounts above the floor (closed
+  length against the wall); stroke at least the lift and within Suspa's
+  495 mm; force a unit against the roof's weight (and Suspa's 1200 N);
+  scissor arms reach and lie flat inside; wind, latches not checked.
+- **Layout:** walls flat at the eave whatever the state (end walls do
+  not follow the raised profile); no loft under a lifting roof (warned);
+  the appendix's ceiling checks are left out; stack-up rows for lowered,
+  lift and raised. Default openings fit low walls (clamped under the
+  header), a narrower 24 in door in boxes under 4 m, which goes ahead of
+  the wells when there is no room behind them, and the right wall's window
+  only when it fits beside the door.
+- **Caravan switch** (TinyHouseParams.caravan): leaves out Morrison's mass
+  per length and brakes notes and Louche's door width.
+- **FreeCAD:** house properties Lift, RoofRaised, LiftMechanism,
+  LiftUnits, LiftForce, StandingHeight, Caravan; HousePart.mass_items,
+  extent and findings build with the roof lowered (house_layout(...,
+  travel=True)); the interference check sees the shown state. Commands
+  "Pop-top caravan" (presets tinyhouse.POPTOPS: kei-size 3.4 x 1.47 m,
+  4.3 x 1.9 m) and "Raise or lower the roof". Metal cladding gets the
+  component "metal skin" (grey).
+- Sources: `docs/poptop-sources.md`.
+
+**What the checks taught (v0.6):** the kei preset first came out 1590 mm
+wide: tyres outside the body break the 1480 mm kei width, so the kei
+frame is narrow and the wheels sit in wells. A 750 kg unbraked trailer
+behind a 1150 kg car fails the half-kerb-mass rule in Sweden, Germany and
+Britain (real, kept; the example uses a 1500 kg car). Actuators' built-in
+length (stroke + 250 mm) puts their mounts 650 mm above the floor: the
+furniture must leave the corners clear. The tiny house's defaults (80 in
+door, 42 in windows) did not fit a 1.37 m wall.
+
+**Verification (v0.6):** pytest 109 passed (tests/test_v06.py: kei height
+1908 mm against the maker's 1905 and 1470 wide, no overlaps for every
+mechanism on both presets lowered and raised, same mass in both states,
+strut and actuator lengths, failing struts, standing height, forces,
+scissors, no loft, caravan switch). FreeCAD headless: both presets, each
+mechanism, lowered and raised: every solid valid and equal to its piece,
+no overlaps, the roof rises its lift, the check's height and mass stay
+the lowered roof's.
+
+**Next:** a pop-up bed under the lifting roof, rigid hinged sides, a roof
+hinged at one end (B2), gable dormers, fifth wheel, alternating tread
+device, an outside ladder to a roof deck, deck boards, sandwich walls (A6).
 
 ## Conventions
 
