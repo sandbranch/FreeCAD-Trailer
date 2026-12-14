@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trailer for FreeCAD</title>
+<meta name="description" content="A free FreeCAD workbench for teardrops, caravans, pop-tops and tiny houses on wheels. It weighs the design as you draw it: total mass, centre of gravity, nose and axle loads, and the trailer rules of the country you tow in, each with its source.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Trailer for FreeCAD">
+<meta property="og:description" content="Teardrops, caravans, pop-tops and tiny houses on wheels, weighed as you draw them and checked against the trailer rules of your country.">
+<meta property="og:url" content="https://sandbranch.github.io/FreeCAD-Trailer/">
+<meta property="og:image" content="https://sandbranch.github.io/FreeCAD-Trailer/img/teardrop_camp.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a maker's project site, plain about masses and where each rule comes from
+   IDEA a weighbridge docket: asphalt bands, aluminium skins, amber side reflectors, the printed report as the proof
+   PICTURE two plates in the first screen: a teardrop with its galley hatch open and a tiny house with dormers
+   COLOUR asphalt ground for bands, white sheets for renders, reflector amber #f0a830 support, rear-light red accent
+   TYPE Barlow Condensed for titles, Barlow for text (shared with the other FreeCAD workbench sites)
+   LAYOUT title and key figures across the top, the two plates beneath; phone: title, plates stacked, figures */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15181a);--ink:light-dark(#1b1e20,#e8e9e7);--mute:light-dark(#596066,#a8aeb2);--band:#202629;--band2:#2a3135;--bandink:#eef0ee;--wood:#f0a830;--wood2:light-dark(#8a5a00,#f3b84d);--red:#d9412f;--rule:light-dark(#e1e3e3,#2d3337);--sheet:#ffffff}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Barlow,system-ui,sans-serif;overflow-x:clip}
+img{max-width:100%;display:block}
+a{color:var(--wood2)}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:clamp(40px,6vw,72px)}
+h2{font-size:clamp(32px,4vw,46px);margin-bottom:14px}
+h3{font-size:24px;margin:0 0 6px}
+p{margin:0 0 14px;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(32px,5vw,72px) max(5vw,16px)}
+.dark{background:var(--band);color:var(--bandink)}
+.dark a{color:#f6c46a}
+.dark .mute{color:#b6bcc0}
+.mute{color:var(--mute)}
+nav{position:sticky;top:0;z-index:5;background:var(--band);color:var(--bandink);border-bottom:1px solid #374047}
+nav .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:10px max(5vw,16px)}
+nav b{font:700 24px "Barlow Condensed",sans-serif;margin-right:auto;color:#fff}
+nav b span{color:var(--wood)}
+nav a{color:#d6d9d8;text-decoration:none;font-weight:500;padding:8px 0}
+nav a:hover,nav a:focus-visible{color:#fff;text-decoration:underline}
+.hero .lede{font-size:19px;max-width:60ch;color:#d8dbd9;margin-top:16px}
+.top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:end}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px}
+.figs div{border-top:2px solid var(--wood);padding-top:6px}
+.figs strong{display:block;font:700 34px/1 "Barlow Condensed",sans-serif;color:#fff;white-space:nowrap}
+.figs span{color:#b6bcc0;font-size:14.5px}
+.plates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:34px}
+.plate{background:var(--sheet);border-radius:6px;overflow:hidden;color:#1b1e20}
+.plate img{width:100%;aspect-ratio:16/10;object-fit:cover}
+.plate p{margin:0;padding:10px 14px 12px;font-size:15px;max-width:none}
+.plate p b{font-family:"Barlow Condensed",sans-serif;font-size:19px;margin-right:6px;color:#8a5a00}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:4px;background:var(--wood);color:#1b1e20 !important;font-weight:600;text-decoration:none}
+.btn.ghost{background:transparent;color:#f1f2f0 !important;border:1.5px solid #6c757b}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(20px,4vw,48px);align-items:start}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+figure{margin:0;background:var(--sheet);border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.dark figure{border-color:#374047}
+figure img{width:100%;aspect-ratio:16/10;object-fit:cover}
+figure.flat img{object-fit:contain;padding:8px}
+figcaption{padding:9px 12px 11px;font-size:14.5px;line-height:1.45;color:#3d4347}
+figcaption b{color:#1b1e20}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+.dark th,.dark td{border-color:#3a4349}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+.dark th{color:#b6bcc0}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+ul{padding-left:20px;margin:0 0 14px}
+li{margin-bottom:6px;max-width:70ch}
+code{font-size:.92em;background:light-dark(#f0f1f0,#262c30);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.dark code{background:#323a3f}
+pre{background:#1b1e20;color:#e8e9e7;padding:14px 16px;border-radius:6px;overflow-x:auto;font-size:14px;line-height:1.5}
+.docket{background:#fbfbf8;color:#24282a;border:1px solid var(--rule);border-radius:4px;padding:18px 20px;font-size:13.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.docket .ok{color:#2f6f3a}
+.docket .warn{color:#8a5a00;font-weight:600}
+.docket .fail{color:#b3261e;font-weight:600}
+.docket .h{font-weight:600}
+.note{border-left:3px solid var(--wood);padding:4px 0 4px 14px;color:var(--mute);font-size:15px}
+.dark .note{color:#c4c9cc}
+footer .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:28px}
+.fam{list-style:none;padding:0;columns:2 260px;column-gap:28px;font-size:15px}
+.fam li{break-inside:avoid;margin-bottom:8px}
+@media(max-width:900px){.top,.two,footer .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.plates,.grid{grid-template-columns:minmax(0,1fr)}nav .wrap{gap:0 14px}nav a{font-size:15px}table{font-size:13px}th,td{padding:6px 4px}.docket{font-size:12.5px;padding:12px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);text-align:left;color:var(--mute);flex:none;max-width:45%}}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><b>Trailer <span>for FreeCAD</span></b><a href="#weigh">Mass and law</a><a href="#teardrop">Teardrops</a><a href="#house">Tiny houses</a><a href="#poptop">Pop-tops</a><a href="#examples">Examples</a><a href="#install">Install</a><a href="https://github.com/sandbranch/FreeCAD-Trailer">GitHub</a></div></nav>
+
+<header class="band dark hero"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Trailers you can live in, weighed as you draw them</h1>
+      <p class="lede">A free FreeCAD workbench for teardrops, caravans, pop-tops and tiny houses on wheels. Every part has a material, so the model always knows its mass, where its centre of gravity is, what lands on the coupling and the axles, and which of your country's trailer rules it meets.</p>
+      <div class="btns"><a class="btn" href="#install">Install it</a><a class="btn ghost" href="https://github.com/sandbranch/FreeCAD-Trailer">Source on GitHub</a></div>
+    </div>
+    <div class="figs">
+      <div><strong>5 countries</strong><span>checked rule by rule, each with its source</span></div>
+      <div><strong>14 examples</strong><span>teardrops, houses and pop-tops, built and checked</span></div>
+      <div><strong>50 products</strong><span>batteries, tanks and fridges with sourced masses</span></div>
+      <div><strong>LGPL-2.1</strong><span>free to use, change and share</span></div>
+    </div>
+  </div>
+  <div class="plates">
+    <div class="plate"><img src="img/teardrop_camp.jpg" alt="A teardrop trailer with its galley hatch open on gas struts, showing the galley cabinet inside"><p><b>1</b>The book's 5 x 8 ft teardrop at camp: hatch up on its struts, galley under it.</p></div>
+    <div class="plate"><img src="img/house_dormer.jpg" alt="A 24 ft tiny house on a tandem trailer with a gable roof and a shed dormer"><p><b>2</b>A 24 ft tiny house with shed dormers over the loft, 3 352 kg unladen.</p></div>
+  </div>
+</div></header>
+
+<section class="band" id="weigh"><div class="wrap">
+  <div class="two">
+    <div>
+      <h2>Mass, balance and the law</h2>
+      <p>A trailer is a chassis of hollow sections with an A-frame or a single drawbar, one to three axles, wheels and a ball or gooseneck coupling. Anything you add counts: any solid with a FreeCAD material, and point masses for tanks, batteries and gear, with what they hold counted as payload by how full they are.</p>
+      <p>From that the check finds the centre of gravity laden and unladen, the nose and axle loads and the side-to-side balance. <b>Place axle for nose load</b> moves the axle until the nose load is what you ask for.</p>
+      <p>Then it reads the rules of the country you pick: Sweden, Germany, Great Britain, New South Wales or California. Add more under AlsoCheck for a trailer that will cross borders.</p>
+    </div>
+    <figure><img src="img/chassis.jpg" alt="A trailer chassis with A-frame drawbar, one axle and three point masses"><figcaption><b>The trailer core.</b> Frame, drawbar, axle and point masses for a tank and batteries.</figcaption></figure>
+  </div>
+  <h3 style="margin-top:34px">What the report says</h3>
+  <p>An excerpt of the report for the teardrop above, as the workbench prints it. Every rule names its source and whether that source was read (<i>checked</i>) or only found in a search summary.</p>
+  <pre class="docket"><span class="h">Trailer design report</span>
+
+Unladen mass 441 kg, laden 521 kg (rated 750 kg)
+Centre of gravity, laden: x 2249, y 0, z 822 mm
+Axle group centre 2444 mm behind the coupling, 1 axle(s)
+Nose load: laden 42 kg (8.0 %), unladen 53 kg (12.1 %)
+Axle loads, laden: 480 kg
+Size: 3.66 m from the coupling, 2.69 m without the drawbar, 1.91 m wide, 1.92 m high
+
+<span class="h">Checks for Sweden (researched 2026-12-11, see docs/trailer-rules/nordic.md):</span>
+  <span class="ok">[ok]</span> Laden mass 521 kg: trailer rated 750 kg.
+  <span class="ok">[ok]</span> Axle 1 load 480 kg: rated 750 kg.
+  <span class="ok">[ok]</span> Nose load 42 kg: coupling rated 100 kg, car rated 75 kg.
+  <span class="ok">[ok]</span> Trailer 750 kg: the car may tow 750 kg unbraked.
+  <span class="ok">[ok]</span> Width 1.91 m: limit 2.60 m. Including load (TrF 4 kap. 15 §).
+  <span class="ok">[ok]</span> Combination length (car to ball + trailer) 8.26 m: limit 24.00 m. TrF 4 kap. 17 §; no separate limit for the trailer alone.
+  <span class="ok">[ok]</span> gross rating 750 kg: no brakes required up to 750 kg.
+  <span class="ok">[ok]</span> Unbraked gross rating 750 kg: limit 750 kg from the car&#x27;s kerb mass 1 500 kg. Otherwise 40 or 30 km/h instead of 80 (TrF 4 kap. 20 §).
+  ...
+
+<span class="h">Also checked, Great Britain: 0 fail, 1 warning</span>
+  <span class="warn">[WARN]</span> Nose load 8.0 % of the laden mass: guidance 5 to 7 %. Caravan and Motorhome Club guidance, not law.
+         source: https://www.caravanclub.co.uk/advice-and-training/technical-advice/noseweights/ (search summary)
+
+<span class="h">Also checked, United States (California): 1 fail, 1 warning</span>
+  <span class="fail">[FAIL]</span> gross rating 750 kg is over 680 kg: brakes required. Trailer coach or camp trailer of 1 500 lb or more: brakes on two wheels (CVC 26303).
+         source: https://california.public.law/codes/vehicle_code_section_26303 (search summary)</pre>
+  <p class="note" style="margin-top:14px">The checks are a design aid, not an approval. Approval stays with the inspection in your country.</p>
+</div></section>
+
+<section class="band dark" id="teardrop"><div class="wrap">
+  <div class="two">
+    <div>
+      <h2>The teardrop, from one side profile</h2>
+      <p>One object on the chassis, built from a curve through points you can move, or from a sketch you draw. From it come the roof skin and sheathing, framed side walls with foam between the posts, spars every 5 in following the roof, the ceiling, doors, a bed box, the galley bulkhead and cabinet, and the hatch with its ribs and gas struts.</p>
+      <p><b>Open or close the hatch</b> switches between travel and camp; the checks always count travel. The body checks itself against The Handmade Teardrop Trailer's rules: galley cabinets 3 in inside the hatch line, 7 in of wall round a door, gas strut lengths.</p>
+      <p><b>Sheet layout</b> nests every plywood part on 4 x 8 ft or metric sheets and saves the cutting plan as DXF.</p>
+    </div>
+    <figure><img src="img/teardrop_xray.jpg" alt="The teardrop with its skins seen through, showing wall framing, spars and the galley"><figcaption><b>Seen through.</b> Edge frame along the curve, posts, spars and the galley.</figcaption></figure>
+  </div>
+  <div class="grid">
+    <figure><img src="img/teardrop.jpg" alt="The teardrop closed for travel" loading="lazy"><figcaption><b>Travel.</b> 441 kg unladen, nose load 42 kg laden.</figcaption></figure>
+    <figure><img src="img/teardrop_tall.jpg" alt="A taller teardrop on a 5 x 10 ft frame" loading="lazy"><figcaption><b>Standing room.</b> 5 x 10 ft on a braked chassis, 526 kg unladen.</figcaption></figure>
+    <figure class="flat"><img src="img/teardrop_sheets.jpg" alt="Plywood parts of the teardrop nested on 4 x 8 ft sheets" loading="lazy"><figcaption><b>Sheet layout.</b> Every plywood part on 4 x 8 ft sheets, saved as DXF.</figcaption></figure>
+  </div>
+</div></section>
+
+<section class="band" id="house"><div class="wrap">
+  <div class="two">
+    <div>
+      <h2>The tiny house, built from parts</h2>
+      <p>A stud-framed house on a deck trailer, as parts you can keep, delete or add to: the subfloor with joists clear of the crossmembers, a wheel well box each side, four stud walls with king studs and headers round every door and window, the roof and a loft. One TinyHouse object holds the shared choices, so corners and eaves always meet.</p>
+      <p>The roof can be a gable, a shed, a gambrel or an arch, and a gable can take shed dormers. On a gooseneck the house runs over the neck, and the check looks at the pin weight, the neck's clearance over the truck's bed rails and the swing of the front corners past the cab.</p>
+      <p>The house checks its height, the loft's headroom and escape window, a door over a wheel well, and the US tiny house appendix to the IRC: guard heights, ceiling heights and the loft area that counts.</p>
+    </div>
+    <figure><img src="img/house_dormer_xray.jpg" alt="The dormer house with its cladding seen through, showing studs, rafters, loft and ladder"><figcaption><b>The framing.</b> Studs at 24 in, headers, rafters, the loft and a ship's ladder.</figcaption></figure>
+  </div>
+  <div class="grid">
+    <figure><img src="img/house_arch.jpg" alt="A 20 ft tiny house with an arched roof" loading="lazy"><figcaption><b>Arched roof.</b> 20 ft, with a ladder, a galley and a wood stove.</figcaption></figure>
+    <figure><img src="img/house_gambrel.jpg" alt="A 24 ft tiny house with a gambrel roof" loading="lazy"><figcaption><b>Gambrel roof.</b> 24 ft, with storage stairs to the loft.</figcaption></figure>
+    <figure><img src="img/house_goose.jpg" alt="A 32 ft gooseneck tiny house with a bedroom over the truck bed" loading="lazy"><figcaption><b>Gooseneck.</b> A bedroom over the truck bed, 763 kg on the pin.</figcaption></figure>
+    <figure><img src="img/house_deck.jpg" alt="A tiny house with a flat roof and a roof deck with its guard raised" loading="lazy"><figcaption><b>Roof deck.</b> The guard folds flat for travel and counts in the height.</figcaption></figure>
+    <figure><img src="img/house_arch_xray.jpg" alt="The arched house seen through, with its curved rafters and the fitted parts inside" loading="lazy"><figcaption><b>Inside.</b> Fitted parts and equipment, each clear of the others.</figcaption></figure>
+    <figure><img src="img/house_framing.jpg" alt="The 20 ft tiny house seen through its cladding, showing studs, rafters and the loft" loading="lazy"><figcaption><b>The 20 ft house.</b> Studs, rafters and the loft behind the cladding.</figcaption></figure>
+  </div>
+</div></section>
+
+<section class="band dark" id="poptop"><div class="wrap">
+  <div class="two">
+    <div>
+      <h2>Pop-tops and box caravans</h2>
+      <p>A lifting roof: a rigid panel of aluminium skin and foam that rises level off the walls on gas struts, electric actuators or a scissor, with fabric sides between. The check always counts the roof lowered, and tests the standing height raised, the struts' closed length against the wall and the force each must give, from the makers' data sheets.</p>
+      <p><b>Pop-top caravan</b> builds one on its own small chassis from the house parts with thin walls: a kei-size box (3.4 x 1.47 m, as a Japanese maker's) or a 4.3 m European one.</p>
+    </div>
+    <figure><img src="img/poptop_43.jpg" alt="A 4.3 m box caravan with its roof raised on actuators" loading="lazy"><figcaption><b>4.3 m, raised.</b> On actuators at the corners, 553 kg unladen.</figcaption></figure>
+  </div>
+  <div class="grid">
+    <figure><img src="img/poptop_43_closed.jpg" alt="The 4.3 m caravan with its roof lowered for travel" loading="lazy"><figcaption><b>Lowered for travel.</b> 2.18 m high on the road.</figcaption></figure>
+    <figure><img src="img/poptop_kei.jpg" alt="A kei-size pop-top caravan with its roof raised" loading="lazy"><figcaption><b>Kei size.</b> 407 kg unladen, under 750 kg laden.</figcaption></figure>
+    <figure><img src="img/poptop_43_xray.jpg" alt="The 4.3 m caravan seen through its walls, showing the battens and the fitted parts inside" loading="lazy"><figcaption><b>Seen through.</b> Thin batten walls, and the fitted parts inside kept clear of the wheel wells.</figcaption></figure>
+  </div>
+</div></section>
+
+<section class="band" id="examples"><div class="wrap">
+  <h2>The examples, weighed</h2>
+  <p>Built, fitted out and checked in FreeCAD by the repository's example scripts; the figures are the workbench's own report. Nose load is shown laden, as a share of the laden mass.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Example</th><th class="n">Unladen</th><th class="n">Laden</th><th class="n">Rated</th><th class="n">Nose</th><th class="n">Length</th><th class="n">Height</th></tr></thead>
+    <tbody>
+      <tr><td data-l="Example">The book&#x27;s 5 x 8 ft teardrop</td><td class="n" data-l="Unladen">441 kg</td><td class="n" data-l="Laden">521 kg</td><td class="n" data-l="Rated">750 kg</td><td class="n" data-l="Nose">42 kg (8.0 %)</td><td class="n" data-l="Length">3.66 m</td><td class="n" data-l="Height">1.92 m</td></tr>
+      <tr><td data-l="Example">Lightweight: single plywood walls</td><td class="n" data-l="Unladen">389 kg</td><td class="n" data-l="Laden">449 kg</td><td class="n" data-l="Rated">750 kg</td><td class="n" data-l="Nose">36 kg (8.0 %)</td><td class="n" data-l="Length">3.66 m</td><td class="n" data-l="Height">1.92 m</td></tr>
+      <tr><td data-l="Example">Compact 4 x 8 ft, one sheet tall</td><td class="n" data-l="Unladen">363 kg</td><td class="n" data-l="Laden">408 kg</td><td class="n" data-l="Rated">750 kg</td><td class="n" data-l="Nose">33 kg (8.0 %)</td><td class="n" data-l="Length">3.66 m</td><td class="n" data-l="Height">1.74 m</td></tr>
+      <tr><td data-l="Example">Standing room, 5 x 10 ft, braked</td><td class="n" data-l="Unladen">526 kg</td><td class="n" data-l="Laden">671 kg</td><td class="n" data-l="Rated">1 000 kg</td><td class="n" data-l="Nose">54 kg (8.0 %)</td><td class="n" data-l="Length">4.27 m</td><td class="n" data-l="Height">2.03 m</td></tr>
+      <tr><td data-l="Example">Kei-size pop-top caravan</td><td class="n" data-l="Unladen">407 kg</td><td class="n" data-l="Laden">427 kg</td><td class="n" data-l="Rated">750 kg</td><td class="n" data-l="Nose">28 kg (6.5 %)</td><td class="n" data-l="Length">3.51 m</td><td class="n" data-l="Height">1.91 m</td></tr>
+      <tr><td data-l="Example">4.3 m pop-top caravan on actuators</td><td class="n" data-l="Unladen">553 kg</td><td class="n" data-l="Laden">573 kg</td><td class="n" data-l="Rated">1 600 kg</td><td class="n" data-l="Nose">37 kg (6.5 %)</td><td class="n" data-l="Length">4.26 m</td><td class="n" data-l="Height">2.18 m</td></tr>
+      <tr><td data-l="Example">16 ft cabin, no loft, tall walls</td><td class="n" data-l="Unladen">2 226 kg</td><td class="n" data-l="Laden">2 226 kg</td><td class="n" data-l="Rated">3 176 kg</td><td class="n" data-l="Nose">267 kg (12.0 %)</td><td class="n" data-l="Length">6.50 m</td><td class="n" data-l="Height">4.08 m</td></tr>
+      <tr><td data-l="Example">20 ft gable house with a sleeping loft</td><td class="n" data-l="Unladen">2 710 kg</td><td class="n" data-l="Laden">2 810 kg</td><td class="n" data-l="Rated">4 720 kg</td><td class="n" data-l="Nose">337 kg (12.0 %)</td><td class="n" data-l="Length">7.72 m</td><td class="n" data-l="Height">3.88 m</td></tr>
+      <tr><td data-l="Example">20 ft arched roof, ladder, galley and a wood stove</td><td class="n" data-l="Unladen">2 816 kg</td><td class="n" data-l="Laden">2 816 kg</td><td class="n" data-l="Rated">4 720 kg</td><td class="n" data-l="Nose">338 kg (12.0 %)</td><td class="n" data-l="Length">7.72 m</td><td class="n" data-l="Height">3.90 m</td></tr>
+      <tr><td data-l="Example">20 ft flat roof with a roof deck</td><td class="n" data-l="Unladen">3 014 kg</td><td class="n" data-l="Laden">3 114 kg</td><td class="n" data-l="Rated">4 720 kg</td><td class="n" data-l="Nose">374 kg (12.0 %)</td><td class="n" data-l="Length">7.72 m</td><td class="n" data-l="Height">4.11 m</td></tr>
+      <tr><td data-l="Example">24 ft shed roof, loft at the front</td><td class="n" data-l="Unladen">3 129 kg</td><td class="n" data-l="Laden">3 329 kg</td><td class="n" data-l="Rated">4 720 kg</td><td class="n" data-l="Nose">400 kg (12.0 %)</td><td class="n" data-l="Length">8.94 m</td><td class="n" data-l="Height">4.00 m</td></tr>
+      <tr><td data-l="Example">24 ft gambrel roof with storage stairs</td><td class="n" data-l="Unladen">3 177 kg</td><td class="n" data-l="Laden">3 277 kg</td><td class="n" data-l="Rated">4 720 kg</td><td class="n" data-l="Nose">393 kg (12.0 %)</td><td class="n" data-l="Length">8.94 m</td><td class="n" data-l="Height">3.88 m</td></tr>
+      <tr><td data-l="Example">24 ft gable with dormers, a ship&#x27;s ladder and a fold-down porch</td><td class="n" data-l="Unladen">3 352 kg</td><td class="n" data-l="Laden">3 452 kg</td><td class="n" data-l="Rated">4 720 kg</td><td class="n" data-l="Nose">414 kg (12.0 %)</td><td class="n" data-l="Length">9.03 m</td><td class="n" data-l="Height">4.09 m</td></tr>
+      <tr><td data-l="Example">Gooseneck: a bedroom over the truck bed</td><td class="n" data-l="Unladen">3 715 kg</td><td class="n" data-l="Laden">3 815 kg</td><td class="n" data-l="Rated">6 350 kg</td><td class="n" data-l="Nose">763 kg (20.0 %)</td><td class="n" data-l="Length">10.22 m</td><td class="n" data-l="Height">3.88 m</td></tr>
+    </tbody>
+  </table></div>
+  <p class="mute" style="margin-top:12px">Length from the coupling; height on the road with everything folded. Masses in kilograms, sizes in metres.</p>
+</div></section>
+
+<section class="band dark" id="rules"><div class="wrap">
+  <h2>The countries so far</h2>
+  <p>Each country is a data file of rules, every value with its source URL, whether it was read, and the date. The research behind them covers about twenty countries, states and provinces in Europe, the UK and Ireland, Australia and New Zealand, Canada and the US; the five below are the ones wired into the checks.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Country</th><th class="n">Width</th><th>Height</th><th>Brakes</th><th>Unbraked trailer</th></tr></thead>
+    <tbody>
+      <tr><td data-l="Country">Sweden</td><td class="n" data-l="Width">2.60 m</td><td data-l="Height">no general limit</td><td data-l="Brakes">over 750 kg</td><td data-l="Unbraked">half the car's kerb mass, at most 750 kg</td></tr>
+      <tr><td data-l="Country">Germany</td><td class="n" data-l="Width">2.55 m</td><td data-l="Height">4.00 m</td><td data-l="Brakes">over 750 kg; two axles always</td><td data-l="Unbraked">single axle: half the car's kerb mass plus 75 kg, at most 750 kg</td></tr>
+      <tr><td data-l="Country">Great Britain</td><td class="n" data-l="Width">2.55 m</td><td data-l="Height">no legal limit; a notice in the cab over 3 m</td><td data-l="Brakes">over 750 kg</td><td data-l="Unbraked">half the car's kerb mass, at most 750 kg</td></tr>
+      <tr><td data-l="Country">New South Wales</td><td class="n" data-l="Width">2.50 m</td><td data-l="Height">4.30 m</td><td data-l="Brakes">over 750 kg</td><td data-l="Unbraked">the car's unladen mass, at most 750 kg</td></tr>
+      <tr><td data-l="Country">California</td><td class="n" data-l="Width">2.59 m</td><td data-l="Height">4.27 m</td><td data-l="Brakes">at 1,500 lb (680 kg) and over</td><td data-l="Unbraked">no separate rule; brakes from 680 kg</td></tr>
+    </tbody>
+  </table></div>
+  <p class="mute" style="margin-top:12px">The rules are researched in <a href="https://github.com/sandbranch/FreeCAD-Trailer/tree/main/docs/trailer-rules">docs/trailer-rules</a>, and the makers' trailers they are compared with in <a href="https://github.com/sandbranch/FreeCAD-Trailer/tree/main/docs/makers">docs/makers</a>.</p>
+</div></section>
+
+<section class="band" id="install"><div class="wrap two">
+  <div>
+    <h2>Install and use</h2>
+    <p>Put the repository folder in FreeCAD's <code>Mod</code> directory, or add the repository in the Addon Manager. Then switch to the <b>Trailer</b> workbench. Tested on FreeCAD 26.3.</p>
+    <pre>git clone https://github.com/sandbranch/FreeCAD-Trailer.git</pre>
+    <p>Coordinates: x rearward from the coupling, y to the right, z up from the road; millimetres and kilograms.</p>
+  </div>
+  <div>
+    <h3>Commands</h3>
+    <ul>
+      <li><b>New trailer</b>: a chassis, with the country you tow in.</li>
+      <li><b>Teardrop body</b>, <b>Tiny house</b>, <b>Pop-top caravan</b>: a body on it.</li>
+      <li><b>Door or window</b>, <b>Stud wall</b>, <b>Fitted part</b>, <b>Equipment</b>, <b>Point mass</b>.</li>
+      <li><b>Report</b>: masses, loads and every rule check, with sources.</li>
+      <li><b>Interference check</b>, <b>Bill of materials</b>, <b>Sheet layout (DXF)</b>.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band dark"><div class="wrap two">
+  <div>
+    <h2>Checked, not assumed</h2>
+    <ul>
+      <li>109 pure tests, plus headless and GUI tests in FreeCAD.</li>
+      <li>Every example is fitted out until no two solids overlap and no part stands in a door's swing, a stair's headroom or a stove's clearance.</li>
+      <li>The teardrop defaults reproduce the book's build: its wall panels come out as its 14, 48 and 44 in sections.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Not done yet</h2>
+    <ul>
+      <li>No frame strength or wind check: masses and balance only.</li>
+      <li>Five countries are wired in; the research for the others is in the repository.</li>
+      <li>Moulded GRP shells, aluminium semi-monocoque bodies and sandwich walls are researched, not built yet.</li>
+    </ul>
+    <p class="note">For planning and drawing. Weigh the finished trailer on a weighbridge before it goes on the road.</p>
+  </div>
+</div></section>
+
+<footer class="band dark"><div class="wrap">
+  <div>
+    <h3>Trailer for FreeCAD</h3>
+    <p class="mute">LGPL-2.1-or-later. Source, issues and documentation on <a href="https://github.com/sandbranch/FreeCAD-Trailer">GitHub</a>.</p>
+  </div>
+  <div>
+    <h3>The family of workbenches</h3>
+    <ul class="fam mute"><li><a href="https://sandbranch.github.io/FreeCAD-Dome/"><b>Dome</b></a>: geodesic dome frameworks and timber dome houses.</li><li><a href="https://sandbranch.github.io/FreeCAD-Canopy/"><b>Canopy</b></a>: treehouse platforms and tree houses among measured trees.</li><li><a href="https://sandbranch.github.io/FreeCAD-Mortise/"><b>Mortise</b></a>: timber frames joined with mortise and tenon, joints that follow.</li><li><a href="https://sandbranch.github.io/FreeCAD-Knut/"><b>Knut</b></a>: stacked log walls with corner notches and grooves cut for you.</li><li><b>Trailer</b>: this site, teardrops, caravans and tiny houses on wheels, weighed and checked.</li><li><a href="https://sandbranch.github.io/FreeCAD-Freehand/"><b>Freehand</b></a>: shape a solid directly: Push/Pull on any face.</li><li><a href="https://sandbranch.github.io/FreeCAD-Formrelax/"><b>Formrelax</b></a>: form finding by dynamic relaxation: chains, cable nets, shells.</li><li><a href="https://sandbranch.github.io/FreeCAD-Paperfold/"><b>Paperfold</b></a>: FEFCO and ECMA packaging dielines, parametric.</li><li><a href="https://sandbranch.github.io/FreeCAD-Snapcheck/"><b>Snapcheck</b></a>: snap-fit joints checked against plastic strain limits.</li></ul>
+  </div>
+</div></footer>
+</body>
+</html>

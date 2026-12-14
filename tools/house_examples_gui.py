@@ -12,6 +12,8 @@ import traceback
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 OUT = os.path.join(ROOT, "tests", "out", "examples")
+# Image size; TRAILER_SHOT=2800x1800 for the website.
+SHOT_W, SHOT_H = (int(v) for v in os.environ.get("TRAILER_SHOT", "1400x900").split("x"))
 os.makedirs(OUT, exist_ok=True)
 logf = open(os.path.join(OUT, "houses_log.txt"), "w")
 
@@ -489,7 +491,7 @@ def shoot():
         def save(view, name):
             for _ in range(3):
                 Gui.updateGui()
-            view.saveImage(os.path.join(OUT, name), 1400, 900, "White")
+            view.saveImage(os.path.join(OUT, name), SHOT_W, SHOT_H, "White")
             log("saved", name)
 
         for ex in EXAMPLES:

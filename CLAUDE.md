@@ -483,3 +483,14 @@ device, an outside ladder to a roof deck, deck boards, sandwich walls (A6).
 - No em-dashes or en-dashes in any file.
 - No brand names as preset or command names: presets describe the type
   ("Teardrop, 5 x 8 ft"), makers are named only as cited examples.
+
+## Website (2026-12-14)
+
+`site/` is published by GitHub Pages (`.github/workflows/pages.yml`, on
+pushes that touch `site/`): https://sandbranch.github.io/FreeCAD-Trailer/.
+Same skeleton as the other FreeCAD workbench sites, with the family list
+in the footer (Trailer is the ninth; every sibling's footer lists it).
+The pictures are crops of `TRAILER_SHOT=2800x1800 sh tools/make_examples.sh`
+renders; the examples table and the report excerpt were filled from
+`tests/out/examples/*.json` on that run. Rebuild them when the examples
+change.
